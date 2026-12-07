@@ -1,13 +1,8 @@
-"""Regresní sada pro hlídač sítě tools/hlidac_site.py: příkazy, které má zamítnout, a příkazy, které má pustit.
-
-Hlídač se spouští přesně tak, jak ho do .claude/settings.json zapíše `novy_projekt.py --hlidac`: vždy bez shellu
-(command + args – tvar pro Windows od 0.6.1) a mimo Windows i shellovým příkazem přes bash (a PowerShell, je-li).
-U zamítnutí kontroluje i to, že odpověď je platné UTF-8 (Claude Code ji tak čte). Hlídač nic nestahuje.
-Z kořene repozitáře (přes obal, test obsahuje příkazy s curl):
-  python3 -I skills/rodokmen/tools/slusne.py tests/brzda/test_hlidac.py skills/rodokmen
-Případy vznikly z testů hooku na Windows (PR #53). Stav 0.6.0 na Windows 11, 2. 11. 2026: přes Git Bash 39 z 59
-(zamítnutí v cp1250; `import json, urllib.request` v heredocu i ve skriptu, `bash -c "curl …"` a Monitor projdou);
-přes PowerShell 0 z 59 – příkaz hooku se nespustí (chybí &), skončí kódem 1 a pustí všechno.
+"""Regresní sada síťového hlídače: historické diagnostické vstupy i skutečný příkaz nativního hooku Codexu.
+Z kořene repozitáře:
+  python -I -X utf8 .agents/skills/rodokmen/tools/slusne.py tests/brzda/test_hlidac.py .agents/skills/rodokmen
+Příkazy z tabulky se nespouštějí; posílají se jako JSON do hlídače. Na Windows se navíc provede
+commandWindows generovaný pro Codex. Nic se nestahuje z archivů. Důvěru hooku v klientu tento test neuděluje.
 """
 import json, os, shutil, subprocess, sys, tempfile
 
@@ -15,19 +10,12 @@ SKILL = os.path.abspath(sys.argv[1])          # …/skills/rodokmen (tools/hlida
 sys.path.insert(0, os.path.join(SKILL, "tools"))
 import novy_projekt                            # noqa: E402 – stejný příkaz hooku, jaký zapisuje --hlidac
 
-PRIKAZ = novy_projekt.HLIDAC
 HOOK = novy_projekt.hook_hlidace()
-SHELLY = {   # tvar bez shellu (command + args) – na Windows ho zapisuje novy_projekt.py; jinde se zkouší stejný kód
-    "bez shellu (args)": [shutil.which(HOOK["command"]) or HOOK["command"], *HOOK["args"]] if "args" in HOOK
-    else [sys.executable, "-I", "-X", "utf8", "-c", novy_projekt.KOD]}
-if "args" in HOOK:
-    pass   # Windows: shellový tvar se už nezapisuje
-elif os.name == "nt" and os.path.isfile(r"C:\Program Files\Git\usr\bin\bash.exe"):
-    SHELLY["Git Bash"] = [r"C:\Program Files\Git\usr\bin\bash.exe", "-c", PRIKAZ]
-elif shutil.which("bash"):
-    SHELLY["bash"] = [shutil.which("bash"), "-c", PRIKAZ]
-if shutil.which("pwsh") and "args" not in HOOK:
-    SHELLY["PowerShell"] = [shutil.which("pwsh"), "-NoProfile", "-Command", PRIKAZ]
+SHELLY = {"historický diagnostický vstup": [sys.executable, "-I", "-X", "utf8", os.path.join(SKILL, "tools", "hlidac_site.py")]}
+if os.name == "nt":
+    SHELLY["Codex commandWindows"] = HOOK["commandWindows"].split()
+else:
+    SHELLY["Codex command"] = ["sh", "-c", HOOK["command"]]
 
 POM = tempfile.mkdtemp(prefix="test_hlidac_")
 DAVKA = os.path.join(POM, "davka.py").replace("\\", "/")          # spouští nástroj s import slusne → pustit

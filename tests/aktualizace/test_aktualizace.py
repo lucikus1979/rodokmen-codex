@@ -3,12 +3,14 @@
 Skript si v dočasné složce postaví malý falešný skill (template/ a tools/ s kopií novy_projekt.py), založí z něj
 projekt, mění šablonu i projekt a spouští aktualizaci. Nic nestahuje, potřebuje jen Python (a git pro slučování).
 Z kořene repozitáře:
-  python3 -I tests/aktualizace/test_aktualizace.py skills/rodokmen
+  python3 -I tests/aktualizace/test_aktualizace.py .agents/skills/rodokmen
 Na Windows `python -I -X utf8`. Skončí kódem 1, když některý případ selže.
 """
+from pathlib import Path
 import glob, os, shutil, subprocess, sys, tempfile, time, traceback
 
-SKILL = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "skills/rodokmen")
+DEFAULT_SKILL = Path(__file__).resolve().parents[2] / ".agents" / "skills" / "rodokmen"
+SKILL = str(Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else DEFAULT_SKILL)
 RADKY = [f"radek {i}" for i in range(1, 21)]
 POCET = 21   # počet případů v pripady()
 PRESKOCENO = "přeskočeno: "   # případ, který tu nejde vyzkoušet (počítá se zvlášť)
@@ -48,7 +50,8 @@ def falesny_skill(koren):
         zapis(os.path.join(s, "template", "web", "src", n), text(RADKY))
     zapis(os.path.join(s, "template", "web", "node_modules", "x.js"), "nekopirovat\n")
     zapis(os.path.join(s, "template", "data", "STAV.md"), "# Stav\n")
-    for n in ("CLAUDE.md", ".gitignore", ".gitattributes", "poznamky_pro_skill.md", os.path.join(".claude", "launch.json")):
+    zapis(os.path.join(s, "SKILL.md"), "---\nname: rodokmen\ndescription: test\n---\n")
+    for n in ("AGENTS.md", ".gitignore", ".gitattributes", "poznamky_pro_skill.md"):
         zapis(os.path.join(s, "template", n), "{}\n" if n.endswith(".json") else "x\n")
     return s
 
@@ -344,25 +347,28 @@ def pripady(koren):
     else:
         yield PRESKOCENO + "odkaz na místě zálohy nejde vytvořit (chybí oprávnění)"
 
-    # 15. .claude jako odkaz na složku mimo projekt a .skill_verze jako odkaz na cizí soubor (#193): nic venku nezapsat
-    shutil.rmtree(proj(".claude"), ignore_errors=True)
+    # 15. .codex jako odkaz mimo projekt: generátor odmítne cíl ještě před aktualizací.
+    shutil.rmtree(proj(".codex"), ignore_errors=True)
     venku2 = os.path.join(koren, "venku2")
     zapis(os.path.join(venku2, "settings.json"), '{"cizi": 1}\n')
     cizi = os.path.join(koren, "cizi_verze.txt")
     zapis(cizi, "cizi\n")
     os.remove(proj(".skill_verze"))
     try:
-        os.symlink(venku2, proj(".claude"), target_is_directory=True)
+        os.symlink(venku2, proj(".codex"), target_is_directory=True)
         os.symlink(cizi, proj(".skill_verze"))
     except (OSError, NotImplementedError):
         yield PRESKOCENO + "odkaz nejde vytvořit (chybí oprávnění)"
     else:
-        out = spust(s, p, "--hlidac")
+        r = subprocess.run([sys.executable, "-I", "-X", "utf8", os.path.join(s, "tools", "novy_projekt.py"), p,
+                            "--hlidac"], capture_output=True, text=True, encoding="utf-8")
+        out = r.stdout + r.stderr
+        assert r.returncode != 0, out
         assert sorted(os.listdir(venku2)) == ["settings.json"], out
         assert cti(os.path.join(venku2, "settings.json")) == '{"cizi": 1}\n', out
         assert cti(cizi) == "cizi\n", out
-        assert not os.path.islink(proj(".skill_verze")) and cti(proj(".skill_verze")) == "9.9.9\n", out
-        yield ".claude a .skill_verze jako odkaz mimo projekt se nezapíšou"
+        assert os.path.islink(proj(".skill_verze")), out
+        yield ".codex a .skill_verze jako odkaz mimo projekt se nezapíšou"
 
 
 def main():

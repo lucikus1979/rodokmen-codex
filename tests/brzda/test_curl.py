@@ -4,11 +4,13 @@
 Nic nestahuje: místo curlu běží podvržený skript (SLUSNE_CURL), který jen zapíše argumenty a podle -w vypíše
 stavový kód z FAKE_KOD. Stav brzdy je v dočasné složce (SLUSNE_STAV).
 
-    python3 -I tests/brzda/test_curl.py skills/rodokmen/tools/slusne.py
+    python3 -I tests/brzda/test_curl.py .agents/skills/rodokmen/tools/slusne.py
 """
+from pathlib import Path
 import json, os, subprocess, sys, tempfile
 
-SLUSNE = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "skills/rodokmen/tools/slusne.py")
+DEFAULT_SKILL = Path(__file__).resolve().parents[2] / ".agents" / "skills" / "rodokmen"
+SLUSNE = str(Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else DEFAULT_SKILL / "tools" / "slusne.py")
 TMP = tempfile.mkdtemp(prefix="test_curl_")
 FAKE = os.path.join(TMP, "fakecurl.py")
 LOG = os.path.join(TMP, "log")

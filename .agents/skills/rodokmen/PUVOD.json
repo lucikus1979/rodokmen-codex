@@ -1,0 +1,8 @@
+{
+  "id": "rodokmen-codex",
+  "repository": "lucikus1979/rodokmen-codex",
+  "upstream": "sarsonj/rodokmen-skill",
+  "author": "Jindřich Šaršon",
+  "license": "MIT",
+  "port_revision": 2
+}

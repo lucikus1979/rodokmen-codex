@@ -5,10 +5,11 @@ Z kořene repozitáře:
   (Windows: python -I -X utf8 tests/mista/test_mista.py)
 Nic nestahuje: odpovědi Nominatimu jsou vepsané v testu, geocode() se nahradí. Kontrola běží v dočasném projektu.
 """
+from pathlib import Path
 import contextlib, importlib.util, io, json, os, shutil, subprocess, sys, tempfile
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-TOOLS = os.path.join(REPO, "skills", "rodokmen", "tools")
+REPO = Path(__file__).resolve().parents[2]
+TOOLS = str(REPO / ".agents" / "skills" / "rodokmen" / "tools")
 os.environ.setdefault("SLUSNE_STAV", tempfile.mkdtemp(prefix="mista_slusne_"))   # brzda při importu nesahá na skutečný stav
 spec = importlib.util.spec_from_file_location("mista", os.path.join(TOOLS, "mista.py"))
 mista = importlib.util.module_from_spec(spec)

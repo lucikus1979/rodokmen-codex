@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Hlídač síťových příkazů (volitelný hook PreToolUse v .claude/settings.json projektu).
+"""Nativní Codex PreToolUse v .codex/hooks.json, režim --codex.
 
-Zapíná se příkazem `novy_projekt.py <projekt> --hlidac`, vypíná `--bez-hlidace`.
-Než Claude spustí příkaz v Bash nebo PowerShellu, hlídač zkontroluje, jestli nejde na web archivu mimo brzdu
-(tools/slusne.py): curl/wget s adresou, Python skript se síťovým importem, shellový skript s curl, v PowerShellu
-Invoke-WebRequest a podobně. Takový příkaz zamítne a Claudovi napíše, jak ho spustit přes brzdu.
-Zamítne i WebFetch na web archivu (jiné weby, např. Wikipedii, pustí) – brzda ho nehlídá.
-Sám nic nestahuje a nikam nic neposílá. Je to textová heuristika, ne neprůstřelná ochrana.
-Při jakékoli vlastní chybě příkaz pustí – rozbitý hlídač nesmí zablokovat práci.
+Generátor připraví hook, uživatel musí důvěřovat projektu i definici hooku v Codexu. Bez --codex zůstává
+historický diagnostický vstup pro regresní porovnání, žádnou konfiguraci Claude nově nevytváříme.
+Rozpoznané síťové příkazy mimo tools/slusne.py zamítne JSON odpovědí. V --codex i neplatný vstup vrací deny.
+Sám nic nestahuje. Jde o heuristiku, ne o síťový sandbox: nevidí všechny specializované/hostované nástroje,
+skryté chování skriptů ani nový vstup do již otevřeného shellu. Chyba procesu či nedůvěryhodný hook nemusí
+v Codexu nic zablokovat. Při skutečném běhu nástrojů vynucuje limity a stopky nezávisle slusne.py.
 """
 import json, os, re, sys
 
@@ -147,17 +146,57 @@ def posoudit(tool, cmd, cwd, url=""):
     return None
 
 
+def codex_duvod(tool, ti, cwd):
+    """Kanonický Bash zahrnuje exec_command i PowerShell. Prohlížeč a hosted web nejsou síťový sandbox."""
+    if not isinstance(ti, dict):
+        return "neplatné argumenty lokálního nástroje"
+    if tool in ("Bash", "PowerShell", "Monitor", "exec_command", "shell_command", "shell"):
+        cmd = ti.get("command", ti.get("cmd", ""))
+        if isinstance(cmd, list) and all(isinstance(x, str) for x in cmd):
+            cmd = " ".join(cmd)
+        if not isinstance(cmd, str) or not cmd.strip():
+            return "neznámý formát příkazu; kontrolu nelze provést"
+        workdir = ti.get("workdir") or cwd
+        if not isinstance(workdir, str):
+            return "neplatný pracovní adresář"
+        for match in CURL.finditer(bez_textu(cmd)):
+            tail = re.split(r"[;&|\n]", cmd[match.end():], maxsplit=1)[0].strip()
+            if tail not in ("--version", "-V", "--help", "-h") and not jen_volne(tail):
+                return "přímé curl/wget mimo brzdu (včetně adres bez schématu)"
+        if PS.search(bez_textu(cmd)) and "slusne.py" not in cmd and not jen_volne(cmd):
+            return "PowerShell používá síť mimo brzdu"
+        return posoudit("Bash", cmd, workdir)
+    # MCP fetch nástroje mohou stahovat mimo obal Pythonu. Browser kroky zůstávají řízené instrukcemi.
+    if tool == "WebFetch" or (tool.startswith("mcp__") and re.search(r"fetch|http_request|download", tool, re.I)
+                              and not re.search(r"browser|playwright|cua", tool, re.I)):
+        for host in URL.findall(json.dumps(ti, ensure_ascii=False)):
+            if archiv(host):
+                return "lokální fetch nástroj míří na archiv mimo brzdu"
+    return None
+
+
 def main():
+    codex = "--codex" in sys.argv[1:]
+    tool = ""
     try:
         if hasattr(sys.stdin, "reconfigure"):   # Claude Code posílá UTF-8; na Windows by se četl v cp1250
             sys.stdin.reconfigure(encoding="utf-8-sig")
         vstup = json.load(sys.stdin)
+        if not isinstance(vstup, dict):
+            raise ValueError("hook input must be an object")
         tool = vstup.get("tool_name", "")
         ti = vstup.get("tool_input") or {}
-        cmd = ti.get("command", "") or ""
-        duvod = posoudit(tool, cmd, vstup.get("cwd") or os.getcwd(), ti.get("url", "") or "")
-    except Exception:          # rozbitý hlídač příkaz pustí
-        return 0
+        if codex:
+            if not isinstance(tool, str) or not tool or vstup.get("hook_event_name") != "PreToolUse":
+                raise ValueError("invalid PreToolUse event")
+            duvod = codex_duvod(tool, ti, vstup.get("cwd") or os.getcwd())
+        else:  # historický diagnostický kontrakt, nevytváříme pro něj konfiguraci Claude
+            cmd = ti.get("command", "") or ""
+            duvod = posoudit(tool, cmd, vstup.get("cwd") or os.getcwd(), ti.get("url", "") or "")
+    except Exception:
+        if not codex:
+            return 0
+        duvod = "kontrola selhala nebo přišel neplatný vstup; příkaz nebyl schválen"
     if duvod:
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse", "permissionDecision": "deny",

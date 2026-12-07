@@ -1,19 +1,19 @@
 # Testy brzdy proti zablokování archivem
 
-Regresní testy pro `skills/rodokmen/tools/slusne.py` (brzda) a `skills/rodokmen/tools/hlidac_site.py` (volitelný hlídač).
+Regresní testy pro `.agents/skills/rodokmen/tools/slusne.py` (brzda) a `.agents/skills/rodokmen/tools/hlidac_site.py` (volitelný hlídač).
 Ve složce skillu nejsou, aby se nekopírovaly uživatelům. Nic nestahují z internetu: brzdu zkoušejí na lokálních serverech
-(127.0.0.2 a 127.0.0.3 – localhost brzda záměrně nebrzdí), hlídači jen posílají JSON jako Claude Code.
+(127.0.0.2 a 127.0.0.3 – localhost brzda záměrně nebrzdí), hlídači posílají JSON a ověřují i skutečný příkaz nativního hooku Codexu.
 
 Z kořene repozitáře, přes obal (testy samy obsahují příkazy s curl):
 
-    python3 -I skills/rodokmen/tools/slusne.py tests/brzda/test_brzda.py skills/rodokmen/tools/slusne.py
-    python3 -I skills/rodokmen/tools/slusne.py tests/brzda/test_hlidac.py skills/rodokmen
-    python3 -I skills/rodokmen/tools/slusne.py tests/brzda/test_mezipamet.py skills/rodokmen/tools   # mezipaměť: jen celé obrázky
-    python3 -I tests/brzda/test_curl.py skills/rodokmen/tools/slusne.py   # curl: adresa bez https://, víc adres, rozsahy, vlastní -w
-    python3 -I tests/brzda/test_prohlizec.py skills/rodokmen/tools   # cache.py uloz/najdi: snímky z prohlížeče (eBadatelna, FamilySearch)
-    python3 -I tests/brzda/test_hook_windows.py skills/rodokmen    # hook hlídače na Windows: plná cesta k Pythonu
+    python -I -X utf8 .agents/skills/rodokmen/tools/slusne.py tests/brzda/test_brzda.py .agents/skills/rodokmen/tools/slusne.py
+    python -I -X utf8 .agents/skills/rodokmen/tools/slusne.py tests/brzda/test_hlidac.py .agents/skills/rodokmen
+    python -I -X utf8 .agents/skills/rodokmen/tools/slusne.py tests/brzda/test_mezipamet.py .agents/skills/rodokmen/tools   # mezipaměť: jen celé obrázky
+    python -I -X utf8 tests/brzda/test_curl.py .agents/skills/rodokmen/tools/slusne.py   # curl: adresa bez https://, víc adres, rozsahy, vlastní -w
+    python -I -X utf8 tests/brzda/test_prohlizec.py .agents/skills/rodokmen/tools   # cache.py uloz/najdi: snímky z prohlížeče (eBadatelna, FamilySearch)
+    python -I -X utf8 tests/brzda/test_hook_windows.py .agents/skills/rodokmen    # hook hlídače na Windows: plná cesta k Pythonu
 
-Na Windows `python -I -X utf8` a obojí pustit z Git Bashe i z PowerShellu. `ROZSIRENI=0` spustí u brzdy jen základní testy
+Mimo Windows použij `python3 -I`. Na Windows obojí pusť z Git Bashe i z PowerShellu. `ROZSIRENI=0` spustí u brzdy jen základní testy
 (bez heredocu, prodlužování stopky, podprocesů a opakovaného souběhu vláken).
 
 Výsledky na Windows 11 (Python 3.13, Git Bash, PowerShell 7), 2. 11. 2026:
@@ -27,7 +27,10 @@ Výsledky na Windows 11 (Python 3.13, Git Bash, PowerShell 7), 2. 11. 2026:
 Na macOS je pro 127.0.0.2 potřeba alias na lo0 (`sudo ifconfig lo0 alias 127.0.0.2 up`, stejně pro .3 a .4);
 bez něj jde `test_brzda.py` pustit v Dockeru (`python:3.12-bookworm`).
 
-Od 0.6.1 zapisuje `novy_projekt.py --hlidac` na Windows hook bez shellu (`command` + `args`), takže nezáleží na tom,
+Historie původního upstreamu: od 0.6.1 zapisoval `novy_projekt.py --hlidac` na Windows hook bez shellu (`command` + `args`), takže nezáleží na tom,
 jestli hooky běží v Git Bashi, nebo v PowerShellu. `test_hlidac.py` zkouší tvar bez shellu vždy, shellový tvar jen mimo
 Windows. Výsledky 0.6.1, 2. 11. 2026: macOS a Linux (Docker) `test_brzda.py` 24 z 24 (Linux), `test_hlidac.py` 69 z 69
 přes bash i bez shellu. Na Windows zatím neověřeno.
+
+Testy hlídače nyní ověřují původní regresní vstupy i nativní příkaz Codexu; nové případy jsou v `tests/codex/test_codex.py`. Aktivaci důvěry v klientu netestují ani neobcházejí.
+Testy jsou offline; běžné genealogické bádání používá skutečné online archivy přes brzdu.

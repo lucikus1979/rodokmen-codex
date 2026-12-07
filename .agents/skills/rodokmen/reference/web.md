@@ -123,11 +123,12 @@ náhled. Řekni to uživateli hned při prvním zveřejnění.
 
 **Pozor:** „Netlify Drop“ (přetažení složky v prohlížeči) neumí Edge Functions → web by byl bez přihlášení. Nepoužívat.
 
-## Náhled v Claude desktop
-Projekt má `.claude/launch.json` – náhled webu v Claude desktop spustí `npm --prefix web run dev` (port 4321). Data se
-předtím musí vyexportovat (`cd web && npm run data`). Když náhled nenaběhne (třeba na Windows, kde je `npm` jako `npm.cmd`),
-zkus v `launch.json` `"runtimeExecutable": "node"` a `"runtimeArgs": ["web/node_modules/astro/bin/astro.mjs", "dev", "--root", "web"]`
-(Astro 7 má spouštěč `astro.mjs`, ne `astro.js`). Server běží jen na tomto počítači – nepřidávej `--host`.
+## Náhled v Codexu
+Na Windows z kořene soukromého projektu spusť `./nahled.ps1`. Použije již nainstalované nástroje,
+vyexportuje data a otevře lokální vývojový server na 127.0.0.1 (port 4321); balíčky neinstaluje.
+Ručně ve `web/`: `npm.cmd run data` a při úspěchu `npm.cmd run dev -- --host 127.0.0.1`.
+Mimo Windows použij odpovídající `npm`. Správu procesu a náhled přizpůsob dostupným nástrojům Codexu.
+Nový projekt nepotřebuje `.claude/launch.json`. Server nezpřístupňuj veřejné síti; zveřejnění vyžaduje souhlas.
 
 ## Vlastní server (pokročilé)
 - **Běžný hosting s Apache** (webhosting přes FTP/SFTP, NAS Synology Web Station): `cd web && npm run pripravit-apache`

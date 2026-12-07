@@ -6,11 +6,13 @@ hosting (mod_rewrite, mod_headers, AllowOverride All) nad malou kopií webu s .h
 bez cookie 401 s přihlašovací stránkou, s otiskem web, .htaccess nejde stáhnout, bez mod_rewrite chyba 500
 (brána selže zavřeně), a `npm run overit` bránu pozná.
 Z kořene repozitáře:
-  python3 -I tests/web/test_apache.py skills/rodokmen
+  python3 -I tests/web/test_apache.py .agents/skills/rodokmen
 """
+from pathlib import Path
 import json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.error, urllib.request
 
-SKILL = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "skills/rodokmen")
+DEFAULT_SKILL = Path(__file__).resolve().parents[2] / ".agents" / "skills" / "rodokmen"
+SKILL = str(Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else DEFAULT_SKILL)
 IMAGE = "httpd:2.4"
 vysledky = []
 

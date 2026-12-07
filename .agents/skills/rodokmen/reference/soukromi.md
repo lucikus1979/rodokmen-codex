@@ -30,4 +30,10 @@ Jsou zdarma a veřejné, ale servery mají omezené síly: stahuj jen snímky, k
 paralelně maximálně pár požadavků. Citace vždy až na úroveň snímku (aby to šlo zkontrolovat).
 
 ## Data v gitu a sdílení
-Projekt obsahuje osobní údaje rodiny. Když ho uživatel chce mít na GitHubu, pak **jen jako soukromé (private) repo**.
+Skill vede žijící i zemřelé osoby a používá skutečné online archivní portály. Omezení zveřejnění neznamená
+zákaz soukromého genealogického bádání; offline a smyšlená data jsou určena pro automatizované testy.
+Skutečný rodinný projekt musí být v samostatné soukromé složce **mimo veřejný Git repozitář skillu**.
+To platí i pro originály dokumentů, snímky, výřezy, deník, cache, GEDCOM exporty a zálohy obou skupin osob.
+Do veřejného repozitáře, jeho historie, issues a testovacích logů patří pouze kód, prázdné šablony a smyšlené ukázky.
+Samotné `.gitignore` není náhradou za oddělené uložení a neodstraní data z již zveřejněné historie.
+Když chce uživatel rodinný projekt zálohovat na GitHubu, pak **jen jako soukromé (private) repo**.

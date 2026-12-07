@@ -1,17 +1,17 @@
-# Rodokmen – skill pro Claude Code
+# Rodokmen – port skillu pro OpenAI Codex
 
 ![Rodokmen z matrik a rodinný web – vějíř předků, mapa a zajímavosti](docs/banner.jpg)
 
-Claude vás provede tvorbou rodokmenu **od rodinných vzpomínek přes digitalizované matriky až k hezkému rodinnému webu**
+Codex vás provede tvorbou rodokmenu **od rodinných vzpomínek přes digitalizované matriky až k hezkému rodinnému webu**
 s vějířem předků, mapou, příběhem rodu a výřezy původních zápisů s přepisem a překladem.
-Je určený pro lidi, kteří genealogii nikdy nedělali a neprogramují – technickou práci dělá Claude, vy dodáváte
+Je určený pro lidi, kteří genealogii nikdy nedělali a neprogramují – technickou práci dělá Codex, vy dodáváte
 znalost rodiny a rozhodujete.
 
 Vznikl při skutečném hledání předků jedné rodiny.
 
-**Autor a správce:** Jindřich Šaršon ([sarsonj@gmail.com](mailto:sarsonj@gmail.com), [GitHub](https://github.com/sarsonj))
+**Původní autor:** Jindřich Šaršon ([sarsonj@gmail.com](mailto:sarsonj@gmail.com), [GitHub](https://github.com/sarsonj))
 
-**Aktuální verze: 0.12.1 (vydána 2. 12. 2026).** Skill se průběžně vyvíjí – opravuji chyby a doplňuji postupy pro další archivy
+**Aktuální verze: 0.12.1 (vydána 2. 12. 2026).** Jde o výchozí verzi původního skillu; tento port pro Codex zatím nemá samostatné vydání. Skill se průběžně vyvíjí – opravuji chyby a doplňuji postupy pro další archivy
 podle toho, na co narazíte vy. Jak aktualizovat, najdete v části [Instalace](#instalace), přehled změn
 po verzích v [CHANGELOG.md](CHANGELOG.md).
 
@@ -47,22 +47,26 @@ mapu, kde předci žili, osm rodů a vějíř předků. Další stránky: rodokm
 s přepisem a překladem, „Co hledáme“ a deník hledání. **[Podívejte se na celou úvodní stránku ukázky →](docs/ukazka-web.png)**
 
 ## Co budete potřebovat
-- **Claude Code** (aplikace pro Mac/Windows nebo příkazová řádka) a placené předplatné Claude. Rodokmen je
-  dlouhá práce – počítejte s několika večery a s tím, že spotřebuje dost kreditů. Nejlevnější tarif **Pro bude
-  nejspíš málo** (stačí na vyzkoušení), na celý rodokmen počítejte aspoň s nejnižším tarifem **Max**.
-  Po dokončení můžete předplatné zase snížit nebo zrušit, web i data vám zůstanou.
-- **Počítač s macOS nebo Windows** (obojí vyzkoušeno; Windows 11 s Pythonem z python.org a Git Bashem).
-  Linux by měl fungovat, ale vyzkoušený není.
-- Programy **Python 3, Node.js, ImageMagick a git**. Nemusíte je instalovat předem – Claude zkontroluje, co chybí,
-  a pomůže s instalací (na Macu přes [Homebrew](https://brew.sh), na Windows přes winget).
-- Pro střední a jižní Čechy a Moravu (SOA Praha, SOA Třeboň, MZA Brno, ZA Opava) **prohlížeč pro Clauda** –
-  doplněk Playwright.
-  Tyto archivy stahovací nástroje nepouštějí, Claude proto čte matriky přímo v jejich prohlížeči. Instalace
-  v Claude Code: `/plugin install playwright@claude-plugins-official`, pak restart. Bez něj můžete Claudovi
-  posílat snímky obrazovky sami.
-- Volitelně účet na [Cloudflare](https://www.cloudflare.com) (zdarma, založíte ho při zveřejnění), pokud chcete web zveřejnit pro rodinu.
 
-## S jakými modely to vzniklo
+- **OpenAI Codex** s přístupem k souborům a terminálu. Dostupnost prohlížeče a dalších nástrojů závisí na prostředí;
+  bez prohlížeče lze pracovat se snímky uloženými uživatelem.
+- **Python ≥ 3.9**, pro web **Node.js ≥ 22.12 a npm**, pro obrazové nástroje **ImageMagick**, pro historii změn **git**.
+  Nejdříve ověřte dostupnost. Nic se neinstaluje bez vašeho souhlasu. Na Windows používejte `python -I -X utf8`.
+- Archivní portály se při skutečném bádání používají **online**: podle portálu přes Python nástroje s brzdou
+  nebo přes dostupný prohlížeč. Konkrétní podporu a omezení popisuje
+  [přehled archivů](.agents/skills/rodokmen/reference/portaly.md); starší názvy Claude nástrojů se musí přizpůsobit Codexu.
+- Volitelně vlastní hosting rodinného webu; zveřejnění je samostatný krok vyžadující váš souhlas.
+
+Pro zdejší vývojové prostředí Windows jsou ověřená umístění nástrojů a jejich použití bez trvalé změny PATH
+v [návodu pro další relace](docs/windows-dev.md).
+
+Skill šetří kontext přednostním použitím hotových Python nástrojů, cache, archivních indexů a povolených API.
+Computer Use používá při nezbytnosti nebo na vaše přání; podle možností nástroje můžete sledovat procházení
+archivu ve viditelném okně. Průběžný deník a uložený další krok umožňují navázat po přerušení bez opakování
+doložených hledání. Přesnost ověřování zápisů, soukromí a pravidla archivů mají přednost před úsporou tokenů.
+Podrobnosti: [Úsporné bádání](.agents/skills/rodokmen/reference/codex.md#úsporné-bádání).
+
+## S jakými modely vznikl původní skill
 AI se vyvíjí rychle a za pár měsíců může skill dávat lepší, nebo jen jiné výsledky. Proto je tu uvedeno, s čím byl
 vyzkoušený.
 
@@ -75,49 +79,51 @@ S jiným nebo slabším modelem počítejte s víc chybami ve čtení starého p
 
 ## Instalace
 
-### Varianta A – jako plugin (doporučeno)
-V Claude Code napište:
+### Vývoj a kontrola tohoto portu
+
+Otevřete v Codexu kořen tohoto repozitáře. Projektový skill je v
+[`.agents/skills/rodokmen/SKILL.md`](.agents/skills/rodokmen/SKILL.md), spolu s nástroji, referencemi a šablonami.
+V nabídce skillů může být zobrazen jako `rodokmen:rodokmen`. Není potřeba junction ani `setup-codex.ps1`.
+Pokud jej nevidíte, otevřete novou relaci Codexu. Podrobnosti a zbývající omezení jsou v
+[dokumentaci portu](docs/codex-port.md). `.claude-plugin/` dosud obsahuje původní metadata, nejde o instalátor Codexu.
+
+### Soukromý badatelský projekt
+
+**Skutečná rodinná data žijících i zemřelých osob ukládejte mimo tento veřejný repozitář**, do samostatné
+soukromé složky, například `Rodokmen-data` vedle něj. Nevkládejte je ani do jeho historie, testů, issues nebo logů.
+Ve veřejném repozitáři jsou pouze nástroje, prázdné šablony a smyšlené ukázky.
+
+Z kořene tohoto repozitáře lze po výslovném zadání založit soukromý projekt mimo něj:
+
+```powershell
+$familyProject = Join-Path $env:USERPROFILE 'Rodokmen-data'
+python -I -X utf8 .agents/skills/rodokmen/tools/novy_projekt.py $familyProject
 ```
-/plugin marketplace add sarsonj/rodokmen-skill
-/plugin install rodokmen@rodokmen-skill
-```
-Pak Claude Code restartujte (do běžící relace se nový plugin nenačte).
-**Aktualizace.** Claude Code u pluginů od jiných autorů než Anthropic nové verze sám nehlídá. Máte dvě možnosti:
-- **Automaticky (doporučuji):** jednou v `/plugin` na kartě **Marketplaces** vyberte `rodokmen-skill` a zapněte
-  automatické aktualizace (Enable auto-update). Nová verze se pak stáhne při spuštění Claude Code.
-- **Ručně:** v terminálu (nebo v Claude Code s `!` na začátku)
-  ```
-  claude plugin marketplace update rodokmen-skill
-  claude plugin update rodokmen@rodokmen-skill
-  ```
-  O nových verzích se dozvíte přes **Watch → Custom → Releases** na GitHubu.
 
-Po aktualizaci Claude Code restartujte. Rozpracovaný projekt pak Claude při další práci sám nabídne aktualizovat
-na novou verzi (vaše data i vlastní úpravy webu a nástrojů zůstanou, změny šablony se do nich sloučí).
+Generátor připraví data, nástroje, web, projektové `AGENTS.md`, úplnou kopii skillu pro Codex a nativní síťový
+hook. Vytvoří i `pripravit_prostredi.ps1` a `nahled.ps1`; ty používají nainstalované nástroje a mění jen PATH
+aktuálního procesu. Balíčky webu se neinstalují automaticky. V soukromém `web/` lze se souhlasem spustit `npm.cmd ci`.
+Při migraci starého projektu se data a vlastní pokyny zachovají, `CLAUDE.md` zůstane jako původní reference.
+Do rodinného projektu nekopírujte vývojářské `AGENTS.md` z kořene veřejného repozitáře.
 
-### Varianta B – ručně
-Stáhněte repozitář (zelené tlačítko **Code → Download ZIP** na GitHubu, nebo `git clone`) a zkopírujte složku
-`skills/rodokmen` do `~/.claude/skills/` (na Windows `C:\Users\<jméno>\.claude\skills\`). Výsledek:
-`~/.claude/skills/rodokmen/SKILL.md`.
-
-Pak Claude Code restartujte.
+Kontrola `python -I -X utf8 tools/verze.py .` v soukromém projektu sleduje náš fork a revizi portu;
+`--upstream` jen informuje o původním projektu. Aktualizaci provádí až výslovný přepínač
+`--aktualizovat-projekt` z vybrané kopie našeho skillu. Nástroj nikdy sám neslučuje upstream ani neinstaluje vydání.
+Podrobnosti jsou v [návodu pro projekty Codexu](.agents/skills/rodokmen/reference/codex.md).
 
 ## První spuštění
-1. Spusťte Claude Code (klidně v domovské složce) a napište třeba:
+
+1. Otevřete v Codexu **soukromou složku projektu** s nainstalovaným skillem a napište například:
    > Chci udělat rodokmen své rodiny.
+2. Codex ověří nástroje a začne rozhovorem o rodině. Podporuje žijící i zemřelé osoby, rodinné dokumenty,
+   import stromu, online hledání v archivech a ověřování zápisů ze snímků.
+3. Příště otevřete stejnou soukromou složku; naváže podle `AGENTS.md`, `data/STAV.md` a badatelského deníku.
 
-   nebo přímo `/rodokmen`.
-2. Claude zkontroluje programy, založí složku projektu (např. `~/Rodokmen`) a začne se ptát na rodinu.
-   Připravte si, co víte o rodičích, prarodičích a pradědečcích, a rodinné dokumenty (rodné a oddací listy, parte,
-   fotky, kroniky) – stačí vyfotit mobilem.
-3. **Příště otevírejte Claude Code přímo ve složce projektu** (`cd ~/Rodokmen && claude`, nebo v aplikaci
-   vyberte tuto složku). Claude si přečte, kde jste skončili, a naváže.
-
-Chcete nejdřív vidět, jak web vypadá? Řekněte: *„Ukaž mi ukázkový web.“* Claude založí ukázkový projekt
-s vymyšlenou rodinou a spustí náhled.
+Chcete nejdříve vidět web? Požádejte o **smyšlenou ukázku** v samostatné složce. Instalace npm balíčků
+ani zveřejnění webu nejsou součástí pouhého otevření skillu.
 
 ## Jak to probíhá
-| Fáze | Co děláte vy | Co dělá Claude |
+| Fáze | Co děláte vy | Co dělá Codex |
 |---|---|---|
 | 0. Příprava | potvrdíte instalaci programů | založí projekt |
 | 1. Rozhovor | vyprávíte, dodáte dokumenty, zeptáte se příbuzných | zapisuje, čte dokumenty, navrhuje otázky |
@@ -127,17 +133,17 @@ s vymyšlenou rodinou a spustí náhled.
 | 5. Zveřejnění | založíte účet na Cloudflare (nebo Netlify), schválíte obsah | nasadí web s přihlášením rodinnou otázkou |
 
 Matriky jsou online jen do určitého data: narození starší než 100 let, sňatky 75 a úmrtí 30 let.
-O mladší údaje se žádá na matričním úřadě. Claude vám řekne, kdy to je potřeba.
+O mladší údaje se žádá na matričním úřadě. Codex vám řekne, kdy to je potřeba.
 
 ## Co je v repozitáři
 ```
-skills/rodokmen/
-  SKILL.md           průvodce pro Clauda (fáze, pravidla)
+.agents/skills/rodokmen/
+  SKILL.md           průvodce pro Codex (fáze, pravidla)
   reference/         podrobné návody: příprava počítače, čtení matrik, portály archivů, metodika
                      (spojování záznamů, mrtvé body, prameny mimo ČR), formát dat, web, soukromí
   tools/             nástroje v Pythonu (ARON, výřezy, rámečky, mapa, kontrola dat, export do webu, vějíř)
   template/          šablona projektu: prázdná data, ukázková rodina, web (Astro)
-.claude-plugin/      instalace jako plugin
+.claude-plugin/      původní metadata Claude pluginu, dosud neportovaná
 ```
 
 ## Co umí a co ne
@@ -145,7 +151,7 @@ skills/rodokmen/
   Porta fontium) a Prahu (AHMP a policejní přihlášky 1850–1914). Pro severní Čechy (SOA Litoměřice) stahuje
   snímky nástrojem, knihu ale najde přes prohlížeč. Pro Rakousko je postup přes Matriculu.
 - **Jen přes prohlížeč:** střední Čechy (SOA Praha, eBadatelna – i urbáře a gruntovní knihy), jižní Čechy
-  (SOA Třeboň) a Morava (MZA Brno) – tyto archivy od listopadu 2026 stahovací nástroje odmítají, Claude proto
+  (SOA Třeboň) a Morava (MZA Brno) – tyto archivy od listopadu 2026 stahovací nástroje odmítají, Codex proto
   zápis přiblíží v jejich prohlížeči a uloží snímek obrazovky. Opava taky přes prohlížeč. Funguje to, ale je to
   pomalejší.
 - U úředníků, vojáků a lékařů hledá i v **dobových novinách** (ANNO, Kramerius) – kariéra, vyznamenání, parte.
@@ -153,14 +159,15 @@ skills/rodokmen/
   Family Tree Builder) a udělat z něj plán hledání.
 - Průběžně sbírá **zajímavosti** (svatby na poslední chvíli, rod sto let v jednom domě…) a s vámi napíše
   **Příběh vašeho rodu** – hlavní článek webu.
-- Claude čte staré písmo dobře, ale ne bezchybně. Proto ke každému zápisu ukládá výřez s vyznačeným místem,
+- Codex čte staré písmo dobře, ale ne bezchybně. Proto ke každému zápisu ukládá výřez s vyznačeným místem,
   aby se to dalo zkontrolovat, a nejistá místa označuje otazníkem.
-- Placené služby (MyHeritage, Ancestry) Claude hromadně neprochází – vede to k zablokování účtu.
+- Placené služby (MyHeritage, Ancestry) Codex hromadně neprochází – vede to k zablokování účtu.
 
 ## Soukromí
-Projekt obsahuje osobní údaje vaší rodiny. Zůstává na vašem počítači. Web je chráněný rodinnou otázkou
+Badatelský projekt obsahuje osobní údaje žijících i zemřelých členů rodiny a zůstává v samostatné soukromé složce
+mimo veřejný repozitář skillu. Web je chráněný rodinnou otázkou
 a není indexovaný vyhledávači; bez nastavené otázky ho nástroj nenasadí. Je to lehká ochrana proti náhodným
-návštěvníkům, ne trezor: kdo zná odpověď, vidí všechno, co na web dáte. Claude má pokyn psát o žijících lidech
+návštěvníkům, ne trezor: kdo zná odpověď, vidí všechno, co na web dáte. Codex má pokyn psát o žijících lidech
 jen jméno a rok narození a před zveřejněním s vámi projít, co o nich web říká – kód to ale nevynucuje,
 rozhodnutí je na vás.
 Pokud projekt chcete zálohovat na GitHub, použijte **soukromý** repozitář.
@@ -173,41 +180,28 @@ a průběžně zapracovávám – ne každou hned a ne každou doslova, aby skil
 **Chyby a problémy** – AI špatně přečetla zápis, spojila nesprávné lidi, nějaký krok nefunguje nebo spadl nástroj –
 prosím [založte jako issue na GitHubu](https://github.com/sarsonj/rodokmen-skill/issues/new) (stačí bezplatný účet).
 Popište, co se stalo, a pokud jde o čtení zápisu, přidejte odkaz na snímek v archivu. Issues jsou veřejné, proto
-do nich nepište údaje o žijících lidech.
+do nich nepište osobní údaje skutečné rodiny.
 
 Budu rád i za další zkušenosti. Napište mi na **sarsonj@gmail.com**, co fungovalo, co ne, jaký archiv jste použili, co vám na webu chybělo.
 Užitečné změny rád zapracuji do skillu, aby je měli k dispozici i ostatní. Další verze tak bude lepší pro každého,
 kdo hledá své předky.
 
-Nemusíte nic sepisovat sami. Claude si během práce zapisuje do `poznamky_pro_skill.md` (v projektu), co by šlo zlepšit:
+Nemusíte nic sepisovat sami. Codex si během práce zapisuje do `poznamky_pro_skill.md` (v projektu), co by šlo zlepšit:
 chyby, nové archivy, postupy a nápady, bez údajů o vaší rodině. Občas vám je nabídne k odeslání. Nic se neposílá samo:
 když budete chtít, zkopírujte je do e-mailu.
 
 ## Bezpečnost
-Skill je obyčejný text (návod pro Clauda) a pár skriptů v Pythonu. Všechno si můžete před instalací prohlédnout
-tady v repozitáři.
-- **Žádný automaticky spouštěný kód.** Plugin nemá hooky ani MCP servery. Skripty spouští jen Claude, když je
-  při práci potřebuje, a Claude Code se vás na ně zeptá.
-  Jediná výjimka je volitelný **hlídač sítě**. Claude se na něj zeptá při zakládání projektu a bez vašeho souhlasu
-  se nezapne. Je to malý skript v projektu (`tools/hlidac_site.py`, hook v `.claude/settings.json` projektu). Před
-  každým příkazem i čtením stránky přes WebFetch zkontroluje, jestli nejde na web archivu mimo brzdu, a takový příkaz
-  zamítne. Sám nic nestahuje
-  ani nikam neposílá. Vypnete ho příkazem `novy_projekt.py <projekt> --bez-hlidace`.
-- **Brzda proti zablokování archivem.** Archivy blokují IP adresu po sérii rychlých dotazů. Nástroje proto mají
-  společný limit pro každý web (`tools/slusne.py`) a po varování archivu se na 30 minut zastaví. Projekt má
-  v `.claude/settings.json` zakázané přímé `curl` a `wget`, stahuje se jen přes brzdu.
-- **Kam skripty sahají:** zapisují do složky projektu rodokmenu (stažené snímky, mezivýsledky, web).
-  Výjimkou jsou dočasné soubory systému, stav brzdy (pár malých souborů v `~/.cache/rodokmen_slusne`, na Windows
-  v `%LOCALAPPDATA%`), mezipaměť stažených snímků (`~/.cache/rodokmen_snimky`, nejvýš 5 GB, lze kdykoli smazat),
-  npm při instalaci webu a přihlášení nástroje pro nasazení (Cloudflare, Netlify, CapRover), pokud web zveřejňujete. Mimo
-  projekt nic nemažou ani nepřepisují – kromě nejdéle nepoužitých snímků ve vlastní mezipaměti nad limitem.
-- **Na které servery chodí:** archivní portály (ARON SOA Zámrsk, SOA Třeboň, SOA Plzeň – Porta fontium, SOA Praha –
-  eBadatelna, AHMP, Národní archiv, SOA Litoměřice, Matricula), noviny (ANNO, Kramerius), OpenStreetMap (mapa
-  a souřadnice obcí) a při instalaci webu registr npm.
-  Na Cloudflare (nebo Netlify) jen tehdy, když web sami zveřejníte. Nikam jinam nic neposílají, ani vaše data, ani poznámky.
-- **Doporučení:** nechte v Claude Code zapnuté schvalování příkazů, aspoň dokud si nezvyknete, co Claude dělá.
-  Obecně instalujte skilly a pluginy jen od lidí, kterým věříte. Skill nikdo předem nekontroluje a Claude se
-  jeho návodem řídí.
+
+Skill tvoří instrukce a Python nástroje. Příkazy spouští Codex podle zadání a oprávnění prostředí.
+
+- Archivní požadavky nástrojů jdou přes `tools/slusne.py`; zachovává limity, mezipaměť a zastavení při blokaci.
+  Prohlížeč musí stejné zásady dodržovat samostatně. Ochrany archivů ani CAPTCHA se neobcházejí.
+- Nativní hook je v `.codex/hooks.json`. Než může zamítat podporovaná lokální volání, musí uživatel důvěřovat
+  adresáři projektu a zkontrolovat aktuální hook v `/hooks` nebo Settings > Hooks. Generátor důvěru neuděluje.
+  Je to heuristika, ne firewall; prohlížeč, hostované hledání a další vstup do běžícího shellu nemusí zachytit.
+- Skutečná rodinná data, dokumenty, výřezy, exporty i zálohy patří mimo veřejný repozitář. Případná vzdálená
+  záloha rodinného projektu musí být soukromá; web se zveřejňuje až po kontrole obsahu a samostatném souhlasu.
+- Offline testy ověřují nástroje na smyšlených datech a lokálních serverech. Neomezují skutečné bádání na offline režim.
 
 ## Licence
 Skill je pod licencí [MIT](LICENSE): smíte ho volně používat, upravovat a šířit dál, jen zachovejte uvedení autora (Jindřich Šaršon).

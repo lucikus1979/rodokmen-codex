@@ -1,11 +1,11 @@
 # Stav rodokmenu a pravidla práce
 
-Tento soubor je vstupní bod. Po každém restartu (nová konverzace, zkrácený kontext) ho Claude čte jako první,
+Tento soubor je vstupní bod. Po každém restartu (nová konverzace, zkrácený kontext) ho Codex čte jako první,
 pak konec `research_log.md` a sekci „Rozpracováno“.
 
 ## Pro koho
 - Výchozí osoba: (doplnit – jméno, rok a místo narození)
-- Kdo s Claudem pracuje a jak chce komunikovat: (doplnit)
+- Kdo s Codexem pracuje a jak chce komunikovat: (doplnit)
 
 ## Kde co je
 | Soubor | Obsah |
@@ -28,10 +28,18 @@ pak konec `research_log.md` a sekci „Rozpracováno“.
 ## Pravidla
 1. Než něco ohlásím jako nové, prohledám `osoby.py`, `zaznamy.json` a `research_log.md` (jméno, místo, rok).
 2. Údaj je „doloženo“ (doc) jen tehdy, když jsem ho přečetl přímo na snímku. Čtení od pomocníků ověřím sám.
-3. Každé hledání (i neúspěšné) zapíšu do `research_log.md`.
+3. Každé hledání (i neúspěšné) zapíšu do `research_log.md` s pramenem, kritérii, přesným rozsahem a mírou ověření.
 4. Nejistá čtení označím (?) – nic nedomýšlím.
 5. Ke každému novému zápisu: výřez (`tools/vyrez.py`), rámeček (`tools/ramecek.py`) a přepis s překladem.
 6. Po změně dat spustím `python3 -I tools/kontrola.py`.
 
 ## Rozpracováno (aktualizovat průběžně)
-- (zatím nic)
+Ukládej po každém nálezu a uzavřeném úseku, také před přerušením; nečekej na upozornění na limit.
+Při pokračování neopakuj doložené hledání se stejnými kritérii; opakování kvůli nejistotě či novému důkazu zdůvodni.
+
+- Aktuální otázka / větev: (zatím nic)
+- Pramen, svazek a řádek deníku: (doplnit při hledání)
+- Poslední ověřený snímek/folio nebo dotaz; pokrytí a mezery: (doplnit)
+- Přesný další krok / snímek / dotaz: (doplnit)
+- Místní podklady a neověřená čtení: (cesty v soukromém projektu; nic neoznačovat předčasně jako doc)
+- Přístup / blokace archivu: (bez hesel, cookies a přístupových tokenů; při blokaci neobcházet)

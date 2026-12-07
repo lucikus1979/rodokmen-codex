@@ -3,16 +3,15 @@
 
 Použití: python3 <skill>/tools/novy_projekt.py <cílová složka> [--ukazka] [--hlidac | --bez-hlidace]
   --ukazka        nakopíruje i vymyšlená ukázková data (rodina Novákových), aby šel web hned vyzkoušet
-  --hlidac        zapne hlídač sítě (hook v .claude/settings.json, tools/hlidac_site.py): zamítne příkazy,
-                  které jdou na web archivu mimo brzdu tools/slusne.py; --bez-hlidace ho vypne
+  --hlidac        připraví nativní PreToolUse hook v .codex/hooks.json (výchozí pro nový projekt).
+                  V Codexu je nutné zkontrolovat důvěru hooku; --bez-hlidace odstraní jen náš hook.
        python3 <skill>/tools/novy_projekt.py <složka projektu> --vyreseno <soubor> [--vyreseno <soubor> …]
   --vyreseno      po ručním převzetí změn šablony (soubor „ke kontrole“, např. web/src/pages/index.astro) uloží
                   novou verzi šablony jako základ; soubor v projektu nezmění a další aktualizace ho už nehlásí
 
 Vytvoří: data/ (prázdné kostry nebo ukázka), web/ (Astro web), tools/ (kopie nástrojů),
-vyrezy/, zdroje/, dokumenty/, pracovni/, CLAUDE.md, .gitignore, .gitattributes (konce řádků LF i na Windows)
-a .claude/launch.json (náhled v Claude desktop). Do .claude/settings.json doplní zákaz přímého curl/wget
-(stahování z archivů jde přes brzdu tools/slusne.py); ostatní nastavení v souboru nechá beze změny.
+vyrezy/, zdroje/, dokumenty/, pracovni/, AGENTS.md, úplný skill v .agents/skills/rodokmen/ a .codex/hooks.json.
+CLAUDE.md a .claude/ starého projektu zachová, nové je nevytváří. Skutečná data patří mimo veřejný repozitář.
 Existující data nepřepisuje.
 Do .skill_sablona/ uloží kopii šablony web/ a tools/, ze které projekt vznikl (patří do gitu s projektem).
 Aktualizace staršího projektu (znovu spustit na stejnou složku) rozhodne o každém souboru web/ a tools/ podle
@@ -26,7 +25,8 @@ junction) mimo projekt a na místě záloh, složku místo souboru a cesty liš�
 Projekt bez .skill_sablona/ (ze starší verze) přepíše a původní verze změněných souborů uloží do
 pracovni/zaloha_<datum>/puvodni/.
 """
-import hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
+import base64, hashlib, json, os, re, shlex, shutil, subprocess, sys, tempfile, time
+from pathlib import Path
 for _s in (sys.stdout, sys.stderr):   # UTF-8 výstup i na Windows bez -X utf8 (cp1250 neumí třeba „→“)
     if hasattr(_s, "reconfigure"):
         _s.reconfigure(encoding="utf-8", errors="replace")
@@ -311,64 +311,177 @@ def vyresit(dst, cesta):
     return True
 
 
-SIT_ZAKAZ = ["Bash(curl:*)", "Bash(wget:*)"]   # stahování z archivů jen přes tools/slusne.py (curl přes něj jde)
-# Hlídač spustit, jen když soubor existuje: chybějící skript by Python ukončil kódem 2 a ten by zablokoval každý příkaz.
-# mimo Windows ne cestu s číslem verze (po aktualizaci Pythonu by zmizela); na Windows lomítka (projdou Git Bash i cmd)
-KOD = ("import os,runpy;p=os.path.join(os.environ.get('CLAUDE_PROJECT_DIR','.'),'tools','hlidac_site.py');"
-       "os.path.isfile(p) and runpy.run_path(p,run_name='__main__')")
-PY = sys.executable.replace("\\", "/") if os.name == "nt" else "python3"
-HLIDAC = f'"{PY}" -I -c "{KOD}"'   # tvar se shellem (macOS, Linux)
-MATCHER = "Bash|PowerShell|Monitor|WebFetch"   # Monitor spouští příkaz v bashi stejně jako Bash; WebFetch na weby archivů ne
+FORMAT_PROJEKTU = 2
+INSTALL = os.path.join(".rodokmen", "instalace.json")
+HOOK_STATUS = "Rodokmen: kontrola archivní sítě"
 
 
-def _python_windows():
-    """Python pro hook na Windows: vždy plná cesta k Pythonu, kterým běží aktualizace. Hooky Claude Code mají jiný PATH
-    a „python“ tam může vést na nefunkční zástupce z Microsoft Store – hlídač by se tiše nespustil. Projekt sdílený
-    přes OneDrive na dvou počítačích opraví aktualizace spuštěná na druhém počítači (hook se pokaždé přepíše)."""
-    return sys.executable
-
-
-def hook_hlidace():
-    """Hook hlídače. Na Windows bez shellu (command + args): hooky tam běží v Git Bashi, nebo v PowerShellu, když
-    Git Bash chybí – a tam by příkaz s uvozovkami byl chyba syntaxe a Claude Code by pak zamítal každý příkaz."""
-    if os.name == "nt":
-        return {"type": "command", "command": _python_windows(), "args": ["-I", "-X", "utf8", "-c", KOD], "timeout": 10}
-    return {"type": "command", "command": HLIDAC, "timeout": 10}
+def hook_hlidace(dst=None):
+    """Nativní hook Codexu. EncodedCommand bezpečně přenese i mezery/apostrofy v cestách přes různé shelly."""
+    script = os.path.abspath(os.path.join(dst or SKILL, "tools", "hlidac_site.py"))
+    py = sys.executable
+    quoted = lambda s: "'" + s.replace("'", "''") + "'"
+    ps = ("[Console]::InputEncoding=[Text.UTF8Encoding]::new($false);"
+          "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);"
+          "$payload=[Console]::In.ReadToEnd();"
+          f"$payload | & {quoted(py)} -I -X utf8 {quoted(script)} --codex;exit $LASTEXITCODE")
+    encoded = base64.b64encode(ps.encode("utf-16-le")).decode("ascii")
+    return {"type": "command", "command": shlex.join([py, "-I", "-X", "utf8", script, "--codex"]),
+            "commandWindows": "powershell.exe -NoProfile -NonInteractive -EncodedCommand " + encoded,
+            "timeout": 10, "statusMessage": HOOK_STATUS}
 
 
 def nastaveni(dst, hlidac):
-    """Doplní do .claude/settings.json zákaz curl/wget; hlidac=True/False zapne/vypne hook, None nechá, jak je."""
-    path = os.path.join(dst, ".claude", "settings.json")
-    if mimo(dst, path) or kolize(dst, path):   # .claude jako odkaz mimo projekt – nic nezapisovat
-        print("POZOR: .claude/settings.json nejde bezpečně zapsat – nastavení brzdy jsem nedoplnil.")
-        return
+    """Sloučí vlastní PreToolUse hook do .codex/hooks.json, cizí hooky ani konfiguraci důvěry nemění."""
+    path = os.path.join(dst, ".codex", "hooks.json")
+    if mimo(dst, path) or kolize(dst, path) or os.path.islink(path):
+        print("POZOR: .codex/hooks.json nejde bezpečně zapsat – hook nebyl připraven.")
+        return False
     data = {}
-    if os.path.exists(path) and not os.path.islink(path):   # odkaz na cizí soubor nečíst, zapis() ho nahradí
+    if os.path.exists(path):
         try:
             data = json.load(open(path, encoding="utf-8-sig"))
-        except ValueError:
-            print(f"POZOR: {path} není platný JSON – nastavení brzdy jsem nedoplnil. Oprav ho a spusť znovu.")
-            return
+        except (ValueError, OSError):
+            print(f"POZOR: {path} nejde načíst – hook jsem nezměnil.")
+            return False
+    if (not isinstance(data, dict) or not isinstance(data.get("hooks", {}), dict)
+            or not isinstance(data.get("hooks", {}).get("PreToolUse", []), list)):
+        print(f"POZOR: {path} má neplatnou strukturu – hook jsem nezměnil.")
+        return False
+    if any(not isinstance(group, dict) or not isinstance(group.get("hooks"), list)
+           or any(not isinstance(handler, dict) for handler in group["hooks"])
+           or (group.get("matcher") is not None and not isinstance(group["matcher"], str))
+           for group in data.get("hooks", {}).get("PreToolUse", [])):
+        print(f"POZOR: {path} má neplatnou skupinu hooků – nic jsem nezměnil.")
+        return False
     puvodni = json.dumps(data, sort_keys=True)
-    deny = data.setdefault("permissions", {}).setdefault("deny", [])
-    deny += [r for r in SIT_ZAKAZ if r not in deny]
     pre = data.setdefault("hooks", {}).setdefault("PreToolUse", [])
-    nase = [h for h in pre if "hlidac_site.py" in json.dumps(h)]
-    for h in nase:   # aktualizace projektu: hook obnovit (cesta k Pythonu i tvar se mohly změnit)
-        h["matcher"] = MATCHER
-        h["hooks"] = [hook_hlidace()]
-    if hlidac is True and not nase:
-        pre.append({"matcher": MATCHER, "hooks": [hook_hlidace()]})
-    elif hlidac is False:
-        pre[:] = [h for h in pre if h not in nase]
+    zachovane = []
+    for group in pre:
+        handlers = group["hooks"]
+        remaining = [h for h in handlers if h.get("statusMessage") != HOOK_STATUS]
+        if len(remaining) == len(handlers):
+            zachovane.append(group)
+        elif remaining:
+            zachovane.append({**group, "hooks": remaining})
+    pre[:] = zachovane
+    if hlidac:
+        pre.append({"matcher": "*", "hooks": [hook_hlidace(dst)]})
     if not pre:
         del data["hooks"]["PreToolUse"]
     if not data["hooks"]:
         del data["hooks"]
     if json.dumps(data, sort_keys=True) != puvodni or os.path.islink(path):
         zapis(path, (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))   # odkaz nahradí, nepíše přes něj
-    zapnuty = any("hlidac_site.py" in json.dumps(h) for h in data.get("hooks", {}).get("PreToolUse", []))
-    print("Hlídač sítě:", "zapnutý" if zapnuty else "vypnutý (zapnout: --hlidac)")
+    print("Hlídač Codexu:", "připraven; otevřete /hooks nebo Settings > Hooks a zkontrolujte důvěru" if hlidac
+          else "nepřipraven (--bez-hlidace); brzda nástrojů zůstává povinná")
+    return bool(hlidac)
+
+
+def json_cti(path):
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            value = json.load(f)
+        return value if isinstance(value, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def json_zapis(dst, rel, value):
+    path = os.path.join(dst, rel)
+    if mimo(dst, path) or kolize(dst, path) or os.path.islink(path):
+        raise ValueError(f"Nelze bezpečně zapsat {rel}.")
+    zapis(path, (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+
+
+def soukromy_cil(dst):
+    """Data nesmí skončit ve zdrojích skillu ani ve veřejném vývojovém repozitáři, včetně odkazů."""
+    target, source = Path(dst).resolve(), Path(SKILL).resolve()
+    roots = [source]
+    roots += [p for p in source.parents if (p / ".claude-plugin" / "plugin.json").is_file()]
+    if any(target == p or p in target.parents for p in roots):
+        raise ValueError("Rodinný projekt musí být mimo veřejný repozitář a zdrojovou složku skillu.")
+
+
+def instaluj_skill(dst):
+    """Úplná projektová kopie pro discovery Codexu, bez dat rodiny a bez symlinků."""
+    target = os.path.join(dst, ".agents", "skills", "rodokmen")
+    if os.path.realpath(target) == os.path.realpath(SKILL):
+        return
+    if mimo(dst, os.path.join(target, "SKILL.md")) or os.path.islink(target):
+        raise ValueError("Projektový skill vede mimo soukromý projekt.")
+    previous = json_cti(os.path.join(dst, INSTALL))
+    if os.path.lexists(target) and not previous.get("managed_skill"):
+        raise ValueError("Projekt již má vlastní skill; jeho obsah automaticky nepřepisuji.")
+    for rel in ("SKILL.md", "VERZE", "PUVOD.json", "LICENSE", "tools", "reference", "template"):
+        src = os.path.join(SKILL, rel)
+        if not os.path.exists(src):
+            continue
+        entries = soubory(src) if os.path.isdir(src) else [""]
+        for item in entries:
+            origin = os.path.join(src, item) if item else src
+            out = os.path.join(target, rel, item) if item else os.path.join(target, rel)
+            if mimo(dst, out) or os.path.islink(out):
+                raise ValueError(f"Nelze bezpečně aktualizovat projektový skill: {out}")
+            if kolize(dst, out):
+                print(f"POZOR: kolize souboru a složky v projektovém skillu: {out}; ponecháno ke kontrole.")
+                continue
+            zapis(out, cti(origin))
+
+
+def projektove_pokyny(dst):
+    """Aktualizuje jen označený blok; vlastní AGENTS.md i starý CLAUDE.md zůstávají zachované."""
+    path = os.path.join(dst, "AGENTS.md")
+    if mimo(dst, path) or kolize(dst, path) or os.path.islink(path):
+        raise ValueError("AGENTS.md nelze bezpečně aktualizovat.")
+    start, end = "<!-- rodokmen:start -->", "<!-- rodokmen:end -->"
+    body = Path(SKILL, "template", "AGENTS.md").read_text(encoding="utf-8-sig").strip()
+    block = start + "\n" + body + "\n" + end
+    old = Path(path).read_text(encoding="utf-8-sig") if os.path.isfile(path) else ""
+    baseline = os.path.join(dst, SABLONA, "root", "AGENTS.block.md")
+    if mimo(dst, baseline) or kolize(dst, baseline) or os.path.islink(baseline):
+        raise ValueError("Základ projektových instrukcí nelze bezpečně uložit.")
+    if start in old or end in old:
+        if old.count(start) != 1 or old.count(end) != 1 or old.index(end) < old.index(start):
+            raise ValueError("AGENTS.md má poškozené značky; vlastní pokyny zůstaly beze změny.")
+        old_block = old[old.index(start):old.index(end) + len(end)]
+        previous = Path(baseline).read_text(encoding="utf-8-sig") if os.path.isfile(baseline) else None
+        if old_block != block and old_block != previous:
+            proposal = os.path.join(dst, "pracovni", "AGENTS.rodokmen-navrh.md")
+            if not zalohuj(dst, proposal, block.encode("utf-8")):
+                raise ValueError("Návrh AGENTS.md nelze bezpečně uložit.")
+            print("POZOR: vlastní úpravy uvnitř bloku AGENTS.md zachovány; návrh je v pracovni/AGENTS.rodokmen-navrh.md.")
+            return
+        old = old[:old.index(start)] + block + old[old.index(end) + len(end):]
+    else:
+        legacy = os.path.join(dst, "CLAUDE.md")
+        if not old and os.path.isfile(legacy) and not os.path.islink(legacy) and not mimo(dst, legacy):
+            old = "# Původní projektové pokyny\n\n" + Path(legacy).read_text(encoding="utf-8-sig") + "\n"
+        old = old.rstrip() + ("\n\n" if old.strip() else "") + block + "\n"
+    zapis(path, old.encode("utf-8"))
+    zapis(baseline, block.encode("utf-8"))
+
+
+def korenove_nastroje(dst):
+    """Pomocné PS1 aktualizuj jen bez vlastních změn; upravené soubory ponech a nabídni návrh."""
+    for name in ("pripravit_prostredi.ps1", "nahled.ps1"):
+        src, out = os.path.join(SKILL, "template", name), os.path.join(dst, name)
+        if not os.path.isfile(src):
+            continue
+        baseline = os.path.join(dst, SABLONA, "root", name)
+        if mimo(dst, out, baseline) or kolize(dst, out) or kolize(dst, baseline) or os.path.islink(out):
+            raise ValueError(f"Nelze bezpečně aktualizovat {name}.")
+        new = lf(cti(src))
+        current = lf(cti(out)) if os.path.isfile(out) else None
+        old = lf(cti(baseline)) if os.path.isfile(baseline) else None
+        if current not in (None, new, old):
+            proposal = os.path.join(dst, "pracovni", name + ".navrh")
+            if not zalohuj(dst, proposal, new):
+                raise ValueError(f"Návrh {name} nelze uložit.")
+            print(f"POZOR: vlastní {name} ponechán; nová verze je v pracovni/{name}.navrh.")
+            continue
+        zapis(out, new)
+        zapis(baseline, new)
 
 
 def _verze(text):
@@ -378,6 +491,11 @@ def _verze(text):
 
 def zkontroluj_verzi(dst):
     """Projekt založený novějším skillem neaktualizovat starší kopií skillu – vrátilo by ho to ke staré verzi."""
+    origin = json_cti(os.path.join(dst, ".skill_puvod.json"))
+    ours = json_cti(os.path.join(SKILL, "PUVOD.json"))
+    if origin.get("id") not in (None, "rodokmen-codex"):
+        raise ValueError("Projekt patří jinému forku; aktualizaci odmítám.")
+    project_revision, revision = origin.get("port_revision", 0), ours.get("port_revision", 2)
     try:
         with open(os.path.join(dst, ".skill_verze"), encoding="utf-8") as f:
             projekt = f.read().strip()
@@ -386,7 +504,8 @@ def zkontroluj_verzi(dst):
     except OSError:
         return
     p, s = _verze(projekt), _verze(skill)
-    if p and s and p > s:
+    if p and s and (p > s or (p == s and isinstance(project_revision, int)
+                             and isinstance(revision, int) and project_revision > revision)):
         sys.exit(f"CHYBA: projekt je z verze skillu {projekt}, tento skill je starší ({skill}). Aktualizace by projekt vrátila\n"
                  "ke starší verzi, proto nic neměním. Aktualizujte nejdřív skill (README, část Instalace) a pak to zkuste znovu.")
 
@@ -395,6 +514,13 @@ def main():
     if len(sys.argv) < 2 or sys.argv[1].startswith("-"):
         sys.exit(__doc__)
     dst = os.path.abspath(os.path.expanduser(sys.argv[1]))
+    soukromy_cil(dst)
+    if "--hlidac" in sys.argv and "--bez-hlidace" in sys.argv:
+        raise ValueError("Zvolte jen --hlidac nebo --bez-hlidace.")
+    for sub in ("data", "tools", "web", ".agents", ".codex", ".rodokmen", "pracovni", SABLONA,
+                "vyrezy", "zdroje", "dokumenty"):
+        if mimo(dst, os.path.join(dst, sub, "x")):
+            raise ValueError(f"{sub} vede mimo soukromý projekt.")
     if "--vyreseno" in sys.argv:   # jen označit ručně vyřešené soubory, nic dalšího
         cesty = [sys.argv[i + 1] for i, a in enumerate(sys.argv[:-1]) if a == "--vyreseno"]
         if not cesty:
@@ -429,12 +555,24 @@ def main():
                 zapis(p, data.replace(b"\r\n", b"\n"))
     for d in ("vyrezy", "zdroje", "dokumenty", "pracovni"):
         os.makedirs(os.path.join(dst, d), exist_ok=True)
-    os.makedirs(os.path.join(dst, ".claude"), exist_ok=True)
-    for name in ("CLAUDE.md", ".gitignore", ".gitattributes", "poznamky_pro_skill.md", os.path.join(".claude", "launch.json")):
+    for name in (".gitignore", ".gitattributes", "poznamky_pro_skill.md"):
         out = os.path.join(dst, name)
         if not os.path.lexists(out) and not mimo(dst, out) and not kolize(dst, out):   # ne přes odkaz mimo projekt
             copy(os.path.join(SKILL, "template", name), out)
-    nastaveni(dst, True if "--hlidac" in sys.argv else False if "--bez-hlidace" in sys.argv else None)
+    previous = json_cti(os.path.join(dst, INSTALL))
+    instaluj_skill(dst)
+    projektove_pokyny(dst)
+    korenove_nastroje(dst)
+    enabled = True if "--hlidac" in sys.argv else False if "--bez-hlidace" in sys.argv else previous.get("network_hook", True)
+    prepared = nastaveni(dst, enabled)
+    origin = json_cti(os.path.join(SKILL, "PUVOD.json"))
+    json_zapis(dst, ".skill_puvod.json", {"id": origin.get("id", "rodokmen-codex"),
+                "port_revision": origin.get("port_revision", 2), "format": FORMAT_PROJEKTU})
+    json_zapis(dst, INSTALL, {"skill_path": os.path.realpath(SKILL), "managed_skill": True,
+                            "network_hook": prepared})
+    ignore = os.path.join(dst, ".gitignore")
+    if not os.path.islink(ignore) and os.path.isfile(ignore) and b"/.rodokmen/" not in cti(ignore):
+        zapis(ignore, cti(ignore).rstrip() + b"\n# lokalni cesta ke skillu, neni prenositelna\n/.rodokmen/\n")
     if not kolize(dst, os.path.join(dst, ".skill_verze")):   # SKILL.md podle něj nabídne aktualizaci; odkaz nahradí
         zapis(os.path.join(dst, ".skill_verze"), cti(os.path.join(SKILL, "VERZE")))
     print("Projekt připraven:", dst)
@@ -460,4 +598,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except ValueError as exc:
+        sys.exit(f"CHYBA: {exc}")

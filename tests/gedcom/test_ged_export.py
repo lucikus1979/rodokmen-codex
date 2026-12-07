@@ -6,10 +6,11 @@ Z kořene repozitáře:
 Založí dočasné projekty přes novy_projekt.py (ukázka a malý umělý strom), spustí v nich export a výsledek načte
 zpět přes ged_import.read(). Nic nestahuje.
 """
+from pathlib import Path
 import importlib.util, json, os, re, shutil, subprocess, sys, tempfile, zipfile
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-TOOLS = os.path.join(REPO, "skills", "rodokmen", "tools")
+REPO = Path(__file__).resolve().parents[2]
+TOOLS = str(REPO / ".agents" / "skills" / "rodokmen" / "tools")
 
 
 def module(name):

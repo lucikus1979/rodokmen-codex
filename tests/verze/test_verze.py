@@ -2,12 +2,14 @@
 
 GitHub napodobí lokální server (RODOKMEN_VERZE_URL), mezipaměť je v dočasné složce (RODOKMEN_CACHE) – do sítě nechodí.
 Z kořene repozitáře:
-  python3 -I tests/verze/test_verze.py skills/rodokmen
+  python3 -I tests/verze/test_verze.py .agents/skills/rodokmen
 """
+from pathlib import Path
 import json, os, shutil, subprocess, sys, tempfile, threading, time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-SKILL = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "skills/rodokmen")
+DEFAULT_SKILL = Path(__file__).resolve().parents[2] / ".agents" / "skills" / "rodokmen"
+SKILL = str(Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else DEFAULT_SKILL)
 vysledky = []
 
 
@@ -45,6 +47,7 @@ def falesny_skill(verze, plugin=False):
     os.makedirs(os.path.join(s, "tools"), exist_ok=True)
     shutil.copy(os.path.join(SKILL, "tools", "verze.py"), os.path.join(s, "tools", "verze.py"))
     open(os.path.join(s, "VERZE"), "w").write(verze + "\n")
+    json.dump({"id": "rodokmen-codex", "port_revision": 2}, open(os.path.join(s, "PUVOD.json"), "w"))
     return s
 
 
@@ -52,6 +55,7 @@ def projekt(verze):
     p = os.path.join(tmp, f"projekt_{verze}")
     os.makedirs(p, exist_ok=True)
     open(os.path.join(p, ".skill_verze"), "w").write(verze + "\n")
+    json.dump({"id": "rodokmen-codex", "port_revision": 2}, open(os.path.join(p, ".skill_puvod.json"), "w"))
     return p
 
 
@@ -69,10 +73,10 @@ try:
     # 1) GitHub novější než nainstalovaný skill
     kod, out = verze(falesny_skill("0.8.2", plugin=True), projekt("0.8.2"))
     check("GitHub novější: kód 0", kod == 0, out)
-    check("GitHub novější, plugin: řekne verzi a poradí claude plugin update", "0.9.0" in out and "plugin update" in out and "NOVA_VERZE_SKILLU" in out, out)
+    check("GitHub novější: nabídne náš Codex fork, nikoli Claude plugin", "0.9.0" in out and "lucikus1979/rodokmen-codex" in out and "claude plugin" not in out and "NOVA_VERZE_SKILLU" in out, out)
     kod, out = verze(falesny_skill("0.8.2"), projekt("0.8.2"))
     check("GitHub novější, ručně nakopírovaný skill: neradí claude plugin, ale novou složku z GitHubu",
-          "NOVA_VERZE_SKILLU" in out and "claude plugin" not in out and "github.com/sarsonj/rodokmen-skill" in out, out)
+          "NOVA_VERZE_SKILLU" in out and "claude plugin" not in out and "github.com/lucikus1979/rodokmen-codex" in out, out)
     check("GitHub novější: projekt z GitHubu neaktualizuje (žádný git clone)", "clone" not in out, out)
     check("mezipaměť zapsaná", os.path.exists(os.path.join(cache, "rodokmen_verze.json")), os.listdir(tmp))
 
@@ -125,46 +129,37 @@ try:
     kod, out = verze(falesny_skill("0.9.0"))
     check("bez projektu: jen skill a GitHub", kod == 0 and "AKTUALNI" in out, out)
 
-    # 10) kopie verze.py v tools/ projektu: najde nainstalovaný skill (registr pluginů / ~/.claude/skills), jinak nehlásí AKTUALNI
-    shutil.rmtree(cache, ignore_errors=True)
-    cfg = os.path.join(tmp, "claude_cfg")
+    # 10) kopie v tools/ projektu hledá pouze Codex instalace správného původu.
     pr = projekt("0.9.0")
     os.makedirs(os.path.join(pr, "tools"), exist_ok=True)
-    shutil.copy(os.path.join(SKILL, "tools", "verze.py"), os.path.join(pr, "tools", "verze.py"))
-    env = dict(ENV, CLAUDE_CONFIG_DIR=cfg)
     kopie = os.path.join(pr, "tools", "verze.py")
+    shutil.copy(os.path.join(SKILL, "tools", "verze.py"), kopie)
 
-    def z_projektu():
-        r = subprocess.run([sys.executable, "-I", kopie, pr], capture_output=True, text=True, env=env, timeout=60)
+    def z_projektu(env=None, *options):
+        r = subprocess.run([sys.executable, "-I", "-X", "utf8", kopie, pr, *options],
+                           capture_output=True, text=True, env=env or ENV, timeout=60)
         return r.stdout + r.stderr
 
-    os.makedirs(cfg, exist_ok=True)
+    out = z_projektu(dict(ENV, RODOKMEN_SKILL=os.path.join(tmp, "neexistuje")))
+    check("chybějící explicitní skill: nehlásí AKTUALNI", "SKILL_NEZJISTEN" in out and "→ AKTUALNI" not in out, out)
+    source = falesny_skill("0.8.2")
+    out = z_projektu(dict(ENV, RODOKMEN_SKILL=source))
+    check("explicitní Codex skill má přednost", "Skill (nainstalovaný): 0.8.2" in out and "PROJEKT_NOVEJSI" in out, out)
+    source = falesny_skill("0.9.0")
+    os.makedirs(os.path.join(pr, ".rodokmen"), exist_ok=True)
+    json.dump({"skill_path": source}, open(os.path.join(pr, ".rodokmen", "instalace.json"), "w"))
     out = z_projektu()
-    check("kopie v projektu, skill nenalezen: nehlásí AKTUALNI", "AKTUALNI" not in out and "SKILL_NEZJISTEN" in out, out)
-    def plugin(verze, scope, projekt_path=None):
-        ip = os.path.join(cfg, "plugins", "cache", "rodokmen-skill", "rodokmen", verze)
-        os.makedirs(os.path.join(ip, "skills", "rodokmen"), exist_ok=True)
-        open(os.path.join(ip, "skills", "rodokmen", "VERZE"), "w").write(verze + "\n")
-        z = {"scope": scope, "installPath": ip, "version": verze}
-        if projekt_path:
-            z["projectPath"] = projekt_path
-        return z
-    reg = {"version": 2, "plugins": {"rodokmen@rodokmen-skill": [plugin("0.5.0", "local", "/jiny/projekt"),
-                                                                plugin("0.8.2", "user")]}}
-    json.dump(reg, open(os.path.join(cfg, "plugins", "installed_plugins.json"), "w"))
+    check("najde registrovanou kopii Codex skillu", "Skill (nainstalovaný): 0.9.0" in out and "AKTUALNI" in out, out)
+    os.remove(os.path.join(pr, ".rodokmen", "instalace.json"))
+    local = os.path.join(pr, ".agents", "skills", "rodokmen")
+    shutil.copytree(source, local)
     out = z_projektu()
-    check("kopie v projektu: najde plugin (rozsah user, ne cizí projekt) → 0.8.2 < GitHub",
-          "0.8.2" in out and "NOVA_VERZE_SKILLU" in out and "claude plugin" in out, out)
-    reg["plugins"]["rodokmen@rodokmen-skill"].append(plugin("0.9.0", "project", pr))
-    json.dump(reg, open(os.path.join(cfg, "plugins", "installed_plugins.json"), "w"))
-    out = z_projektu()
-    check("kopie v projektu: plugin pro tento projekt má přednost", "Skill (nainstalovaný): 0.9.0" in out and "AKTUALNI" in out, out)
-    os.remove(os.path.join(cfg, "plugins", "installed_plugins.json"))
-    os.makedirs(os.path.join(cfg, "skills", "rodokmen"), exist_ok=True)
-    open(os.path.join(cfg, "skills", "rodokmen", "VERZE"), "w").write("0.8.2\n")
-    out = z_projektu()
-    check("kopie v projektu: najde ručně nakopírovaný ~/.claude/skills/rodokmen", "0.8.2" in out and "NOVA_VERZE_SKILLU" in out
-          and "claude plugin" not in out, out)
+    check("najde projektový .agents skill", "Skill (nainstalovaný): 0.9.0" in out and "AKTUALNI" in out, out)
+    out = z_projektu(None, "--upstream", "--offline")
+    check("upstream odděleně a offline: žádné instalační rady Claude", "sarsonj/rodokmen-skill" in out and "jen informace" in out and "claude plugin" not in out, out)
+    json.dump({"id": "cizi-fork", "port_revision": 2}, open(os.path.join(local, "PUVOD.json"), "w"))
+    out = z_projektu(dict(ENV, RODOKMEN_SKILL=local))
+    check("jiný fork skillu se nepoužije", "SKILL_NEZJISTEN" in out, out)
 
     # 11) novy_projekt.py: starší skill projekt neaktualizuje
     proj = os.path.join(tmp, "skutecny")

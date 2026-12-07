@@ -1,3 +1,6 @@
+> Historická reference původního Claude Code skillu. Pro tento port platí [AGENTS.md](AGENTS.md).
+> Níže uvedené cesty a příkazy popisují původní strukturu; nejde o pokyny pro Codex.
+
 # Správa repozitáře rodokmen-skill
 
 Vydání nové verze: zvedni číslo ve třech místech najednou – `.claude-plugin/plugin.json` (`version`),

@@ -4,7 +4,10 @@ description: >-
   Průvodce tvorbou rodokmenu z českých matrik a rodinného webu pro lidi bez zkušeností s genealogií i programováním.
   Použij, když chce uživatel začít nebo pokračovat v rodokmenu, hledat předky v matrikách (ARON, archivy),
   číst a přepisovat matriční zápisy, psát zajímavosti a příběh rodu nebo postavit a zveřejnit rodinný web s vějířem předků,
-  mapou a zápisy. Spouštěcí fráze: „rodokmen“, „předci“, „matriky“, „chci zjistit, odkud pochází moje rodina“.
+  mapou a zápisy. Nejde o správu repozitáře ani portování tohoto skillu.
+license: MIT
+metadata:
+  author: Jindřich Šaršon
 ---
 
 # Rodokmen z matrik + rodinný web
@@ -13,11 +16,63 @@ Vedeš člověka, který **nikdy nedělal genealogii ani neprogramoval**, od rod
 až k hezkému rodinnému webu. Ty děláš technickou práci (stahování snímků, čtení, zápis dat, web);
 uživatel dodává znalost rodiny, rozhoduje sporná místa a schvaluje, co jde ven.
 
-**Složka tohoto skillu** (dále `SKILL_DIR`) je ta, kterou ti systém ukázal při načtení skillu („Base directory“).
+## Skutečné bádání a oddělení rodinných dat
+Skill podporuje skutečné online archivní portály, genealogické bádání a žijící i zemřelé osoby.
+Offline režim a smyšlená data jsou určeny pro testy nástrojů, nikoli jako omezení běžného bádání.
+Skutečný rodinný projekt založ mimo veřejný repozitář tohoto skillu, do samostatné soukromé složky.
+Patří tam data, dokumenty, snímky, výřezy, deník, exporty, cache i zálohy žijících i zemřelých osob;
+nevkládej je do veřejného repozitáře, jeho historie, testů, issues ani logů. V repozitáři zůstávají jen
+prázdné šablony a smyšlené ukázky. Soukromé bádání a zveřejnění jsou oddělené kroky;
+před zveřejněním projdi `reference/soukromi.md`. Případná vzdálená záloha rodinného projektu musí být soukromá.
+Jsi-li při zadání skutečných údajů ve veřejném repozitáři skillu, nejprve přejdi do samostatného soukromého
+projektu; bez dostupné soukromé složky požádej uživatele o její umístění a skutečné údaje sem nezapisuj.
+
+**Složka tohoto skillu** (dále `SKILL_DIR`) je adresář načteného `SKILL.md`, jehož cestu poskytne Codex.
+Při použití odkazu ověř jeho cíl. `SKILL_DIR` není pracovní adresář genealogického projektu ani automaticky
+nastavená proměnná prostředí. Cesty `reference/` a `template/` jsou relativní ke skillu; `data/`, `pracovni/`
+a projektové `tools/` jsou relativní ke kořeni genealogického projektu. V příkazech nahraď `SKILL_DIR`
+skutečnou cestou a cesty s mezerami uzavři do uvozovek.
 Najdeš v ní `tools/` (nástroje), `template/` (šablona projektu a webu) a `reference/` (podrobné návody – čti je, až je potřebuješ):
 `instalace.md` (příprava počítače, Windows), `matriky.md` (čtení matrik, pasti), `portaly.md` (archivy), `metodika.md`
 (spojování záznamů, ztotožnění, mrtvé body, prameny mimo ČR), `data.md` (formát dat, import stromu), `pribehy.md`,
 `web.md`, `soukromi.md`.
+
+## Prostředí Codexu
+- Používej jen nástroje dostupné v aktuálním Codexu. Prohlížeč, zobrazení snímků, běh na pozadí ani subagenti
+  nejsou zaručené. Chybí-li prohlížeč, požádej uživatele o uložení snímku do `pracovni/` a adresu pramene.
+  Nemůžeš-li snímek zobrazit, nepovažuj přepis za ověřený a nepřiděluj stav `doc`.
+- Starší reference stále obsahují názvy nástrojů Claude Code a Claude in Chrome; jejich konkrétní API ani
+  příkazy `/chrome` a `/plugin` v Codexu nepoužívej. Genealogické postupy a omezení archivů zachovej;
+  ovládání prohlížeče přizpůsob dokumentovanému rozhraní dostupného nástroje. CAPTCHA a přihlášení řeší uživatel.
+- Generátor vytváří projektové `AGENTS.md`, úplný skill v `.agents/skills/rodokmen/`, pomocné PowerShell skripty
+  a `.codex/hooks.json`. Staré `CLAUDE.md` a `.claude/` zachová, nově je nevytváří. Vlastní pokyny mimo označený
+  blok i uvnitř upraveného bloku zachovává; návrhy sporných změn jsou v `pracovni/`.
+- `.codex/hooks.json` je nativní hook Codexu, ale není automaticky aktivní: uživatel musí důvěřovat projektu
+  a zkontrolovat aktuální definici přes `/hooks` nebo Settings > Hooks. Důvěru neuděluj za uživatele ani ji
+  neobcházej přepínači. `--bez-hlidace` odstraní jen náš hook, brzdu nástrojů nevypíná.
+  Rozsah technického vynucení a omezení jsou v `reference/codex.md`; prohlížeč, hostované hledání a další vstup
+  do běžícího shellu nejsou tímto hookem spolehlivě pokryté. Respektuj také sandbox a oprávnění prostředí.
+- `tools/verze.py` hledá pouze náš Codex skill: explicitní volba, lokální registrace, projektová či uživatelská
+  instalace. Sleduje fork `lucikus1979/rodokmen-codex`; původní upstream jen na požádání přes `--upstream`.
+  Porovnává verzi i revizi portu, nikdy automaticky neslučuje upstream ani neinstaluje vydání.
+- Neinstaluj závislosti a nic nezveřejňuj bez souhlasu uživatele. Rozsah práce určuje jeho zadání.
+
+## Efektivní využívání tokenů a navázání práce
+
+- Nejdřív cíleně prohledej místní data, deník a cache; potom použij existující Python nástroje, archivní
+  katalogy, rejstříky a povolená API. Čti jen potřebné části referencí a výstupů, nevypisuj celé datové soubory.
+- Computer Use (ovládání obrazovky, myši a klávesnice) použij jen tehdy, když je pro daný krok nezbytné,
+  nebo na výslovné přání uživatele. Kde archiv vyžaduje prohlížeč, jeho pravidla mají přednost před úsporou.
+  Pro sledování práce použij na přání viditelné okno či kartu, pokud to dostupný nástroj podporuje;
+  viditelný režim nevyžaduje ovládat každý krok přes snímky obrazovky.
+- Před analýzou skenů zúž obec, období, typ události a svazek podle rejstříku či jiného pramene.
+  Čti relevantní snímky a potřebné sousední strany, celý zápis včetně okrajů; `doc` vyžaduje přímé ověření.
+- Neopakuj doložené hledání se stejným zdrojem, rozsahem a kritérii. U orientačního průchodu, nejistoty,
+  nového důkazu či opravy chyby opakování zdůvodni v deníku. Výsledek indexu není náhradou originálu.
+- Po každém nálezu a uzavřeném úseku hledání ulož data, zdroje, rozsah i negativní výsledek a další krok.
+  Průběžně aktualizuj `data/STAV.md`, nečekej na konec chatu nebo upozornění na limit.
+  Podrobnosti, viditelný režim a minimum pro navázání jsou v `reference/codex.md` → Úsporné bádání.
+  Soukromí, limity archivů a zastavení při blokaci platí pro všechny režimy.
 
 ## Jak mluvit s uživatelem
 - **Česky, stručně, lidsky.** Žádný žargon bez vysvětlení (Kekulé, N/O/Z, apu…). Místo „commitnu“ řekni „uložím“.
@@ -29,29 +84,28 @@ Najdeš v ní `tools/` (nástroje), `template/` (šablona projektu a webu) a `re
 - **Pozor na formulace u smrti a hrobů** – mluvíš s lidmi o jejich mrtvých. Ne „otvírám hrob“, „vykopal jsem“,
   „exhumuji“, ale „otevírám záznam o hrobu“, „našel jsem zápis o úmrtí“. Žádné vtipy na úmrtí a nemoci předků.
 - Po každém kole krátce: kolik je osob a zápisů, co běží, a 2–4 větve, kde to vypadá zajímavě (s důvodem).
-- Dnešní datum (do deníku, STAV.md) ber z příkazu `date`, ne z hlavy.
+- Dnešní datum (do deníku, STAV.md) ověř v časovém kontextu uživatele; v PowerShellu použij `Get-Date -Format 'yyyy-MM-dd'`.
 
 ## Na začátku každé konverzace
 1. Jsi ve složce projektu? (`data/STAV.md` existuje.) → Přečti `data/STAV.md`, konec `data/research_log.md`
    a pokračuj podle sekce „Rozpracováno“. Krátce uživateli shrň, kde jste skončili.
-   **Verze:** spusť `python3 -I SKILL_DIR/tools/verze.py <složka projektu>` a řiď se posledním řádkem:
-   - `NOVA_VERZE_SKILLU` → jednou větou řekni, že vyšla nová verze, a poraď, jak aktualizovat skill (vypíše jak);
-     projekt aktualizuj až z nového skillu (po restartu), nikdy ne z klonu GitHubu. `PROJEKT_NOVEJSI` → jen poraď
-     aktualizovat skill. `SKILL_NEZJISTEN` → spusť kontrolu znovu ze `SKILL_DIR`.
-   - `AKTUALIZUJ_PROJEKT` → nabídni `python3 -I SKILL_DIR/tools/novy_projekt.py <složka projektu>` (data zůstanou,
-     vlastní úpravy webu a `tools/` se sloučí s novou šablonou), pak ve `web/` `npm install`. Výpis projdi s uživatelem
-     podle `reference/web.md` → Aktualizace staršího projektu. Odmítne-li, připomeň to až příště. Po aktualizaci ať
-     uživatel restartuje Claude Code (změny v `.claude/settings.json` se jinak nemusí projevit). Hlásí-li výpis
-     „Hlídač sítě: vypnutý“, zeptej se, jestli ho zapnout (`--hlidac`, vysvětlení v `reference/instalace.md`).
-   - Hlídač sítě kontrolu zamítne (starší projekt) → spusť ji přes brzdu: `python3 -I tools/slusne.py SKILL_DIR/tools/verze.py <složka projektu>`.
+   **Verze:** spusť `python -I -X utf8 tools/verze.py .` (bez sítě `--offline`). Novější projekt ani jiný fork
+   neaktualizuj starším či cizím skillem. `NOVA_VERZE_SKILLU` označuje vydání našeho forku, nikoli upstreamu.
+   `AKTUALIZUJ_PROJEKT` → nabídni `python -I -X utf8 tools/verze.py . --aktualizovat-projekt` nebo generátor
+   z konkrétní zvolené kopie (`--skill CESTA`). Data a vlastní úpravy se zachovají; projdi výpis konfliktů
+   podle `reference/web.md`. Po změně hooku připomeň novou kontrolu důvěry. Instalace balíčků vyžaduje souhlas.
 2. Projekt ještě není → **Fáze 0**.
 
 ## Fáze 0 – Příprava (jednou)
 **Než začneš, přečti `reference/instalace.md`** a postupuj podle něj: kontrola nástrojů (Python ≥ 3.9, Node ≥ 22.12, ImageMagick, git), certifikáty na
 macOS, Windows, prohlížeč pro archivy, založení projektu (`python3 -I SKILL_DIR/tools/novy_projekt.py <složka>`,
-volitelně `--ukazka` a `--hlidac`), `git init`, „Pro koho“ ve `STAV.md` a název webu.
-**Windows:** ve všech příkazech skillu místo `python3 -I` piš `python -I -X utf8` (`python3` je tam nefunkční alias
-a bez `-X utf8` se rozbije čeština), ImageMagick jen jako `magick`, nikdy `convert`.
+volitelně `--ukazka`), projektové `AGENTS.md` podle části „Prostředí Codexu“, `git init`, „Pro koho“ ve `STAV.md` a název webu.
+**Windows PowerShell:** ve všech příkazech skillu a referencí místo `python3 -I` piš `python -I -X utf8`
+(po ověření funkčního Pythonu; případně `py -3 -I -X utf8`), ImageMagick jen jako `magick`, nikdy `convert`.
+V příkladech jsou `<…>` zástupné hodnoty, před spuštěním je nahraď. Řetězení `&&` převeď na samostatné příkazy
+a po každém nativním příkazu zkontroluj `$LASTEXITCODE`; při chybě nepokračuj. JSON a Markdown zapisuj nástrojem
+pro úpravy souborů v UTF-8, ne přesměrováním výstupu Pythonu v PowerShellu 5.1. Skripty `.sh` vyžadují Git Bash;
+ověř jeho dostupnost, nepředpokládej WSL a bez souhlasu nic nedoinstalovávej.
 
 ## Fáze 1 – Rozhovor s rodinou (nejcennější hodina celého projektu)
 Cíl: znát co nejvíc o 3–4 generacích nazpět, než sáhneš do matrik.
@@ -137,7 +191,10 @@ nezpůsobují nástroje, ale rychlé dočasné skripty a smyčky `curl`. Nástro
 pro každý web pro všechny procesy na počítači.
 - **Síť jen přes brzdu, i u pomocníků:** vlastní skript `python3 -I tools/slusne.py pracovni/x.py …`, curl
   `python3 -I tools/slusne.py curl …` (jedna adresa na příkaz), shellový skript `python3 -I tools/slusne.py bash pracovni/x.sh`.
-  Přímé `curl`/`wget` má projekt zakázané (`.claude/settings.json`); i místní náhled webu zkoušej přes `slusne.py curl`.
+  Přímé `curl`/`wget` nepoužívej; i místní náhled webu zkoušej přes `slusne.py curl`.
+  Původní zákaz v `.claude/settings.json` se v Codexu nevynucuje. V PowerShellu přímo nevolej ani alias
+  `curl` (`Invoke-WebRequest`); `slusne.py curl` vybírá skutečný program. Potřebuje-li Windows cestu ke curl,
+  nastav pro daný proces `$env:SLUSNE_CURL = 'C:\Windows\System32\curl.exe'`, ne konfiguraci Claude.
 - **Hláška „slusne: … je zastavený“ (kód 3)** = archiv dal najevo, že ho zatěžujeme (429/503/403, stránka
   „zablokováno“, spojení odmítnuto). Nezkoušej to znovu, neobcházej to (jiný nástroj, prohlížeč, jiná síť, VPN,
   mobilní data), řekni to uživateli a dělej jinou práci. Stav: `slusne.py stav`. `slusne.py odblokuj` jen když víš, že šlo o tvou chybu (špatná adresa).
@@ -145,9 +202,9 @@ pro každý web pro všechny procesy na počítači.
   spojeních za sebou web zastaví. Přepni na jiný archiv nebo práci. Kontrolu certifikátu nikdy nevypínej, na prošlý jen počkej.
 - **V prohlížeči brzda neplatí, hlídáš se sám:** mezi načtením dvou stránek nebo snímků archivu (i přiblížení, které
   stáhne nové dlaždice) aspoň **10 s**; má-li archiv v `portaly.md` delší tempo, platí to. Čekej **výslovným krokem**,
-  ne odhadem: v Claude in Chrome dej do každé dávky `browser_batch` jako první krok `computer` `wait` 10 s (před
-  `navigate` nebo kliknutím, které otevře další stránku), v Playwrightu před takovým krokem `browser_wait_for`
-  s `time: 10`. Stránka s náhledy (miniatury celé knihy) je tolik požadavků, kolik má miniatur – otevírej ji jen
+  ne odhadem: použij dokumentovaný nástroj čekání dostupného prohlížeče nebo časový nástroj Codexu;
+  v PowerShellu lze použít `Start-Sleep -Seconds 10`. Čekání musí skončit před další navigací nebo kliknutím.
+  Stránka s náhledy (miniatury celé knihy) je tolik požadavků, kolik má miniatur – otevírej ji jen
   výjimečně. Na jednom archivu jen jeden prohlížeč, žádní pomocníci v prohlížeči, žádné souběžné dotazy
   (`Promise.all`) ani smyčky přes celé svazky.
   Postupná smyčka `fetch` jen pro snímky, které opravdu čteš, a jen tam, kde ji `portaly.md` u archivu uvádí.
@@ -161,11 +218,10 @@ pro každý web pro všechny procesy na počítači.
   všechny projekty; `cache.py stav` ukáže úsporu). Snímky eBadatelny ukládej z prohlížeče (`portaly.md`).
 
 ### Pomocníci (subagenti) – šetrně
-Na velké kolo (např. „projdi 5 svazků a najdi všechny Nováky“) můžeš pustit 2–4 pomocníky paralelně, každého na
-jinou větev nebo archiv (jedno kolo ≈ 15–25 nových předků). Stojí hodně kreditů – před velkým kolem řekni uživateli,
-co plánuješ a proč, a nech si to schválit. **Spouštěj je na levnějším modelu** (Agent s `model: "sonnet"`):
-hledání a první čtení zvládnou, ověření na snímku a zápis do dat děláš ty. Řekni to uživateli, ať ví, proč kredity
-tolik neubývají.
+Pomocníky použij pouze tehdy, když je Codex v daném prostředí nabízí a uživatel schválil delegování.
+Před velkým kolem vysvětli rozsah a možné náklady; neslibuj konkrétní úsporu ani model, který není dostupný.
+Bez této možnosti postupuj sám po jedné větvi. Schválené pomocníky rozděl na různé větve či archivy,
+na jeden archiv nejvýš jednoho; ověření na snímku a zápis do dat děláš ty.
 - Přesné zadání: svazek, snímky, koho hledat, formát výsledku (klíč, snímek, souřadnice zápisu, přepis), technické
   pasti z `reference/matriky.md` a pravidla brzdy (síť jen přes `tools/slusne.py`, při hlášce „zastavený“ skončit
   a ohlásit). Ať u každého prošlého snímku napíše, co na něm skutečně přečetl (rok, první jméno), a zmíní i zjevně
@@ -177,10 +233,10 @@ tolik neubývají.
   (celá strana zmenšená na obrazovku nestačí); navazující úseky ať se o snímek překrývají. Do zadání mu napiš strukturu
   pramene (co je v kterém sloupci, jestli je rejstřík jen zemřelých, nebo společný). V deníku rozliš úsek prošlý
   **s dokladem** a jen **orientačně** – „už prošlé, znovu nehledat“ platí jen pro první. Čtení knihy bez rejstříku
-  (hledání naslepo) dej silnějšímu modelu, ne levnějšímu.
+  (hledání naslepo) vyžaduje zvlášť pečlivé ověření, bez ohledu na použitý model.
 - **Jejich čtení vždy ověř sám na snímku** (`python3 -I tools/overit.py <snímek> x0,y0,x1,y1 pracovni/over`, zlomky
-  0–1, rozdělí zápis na dvě čitelné poloviny), než ho zapíšeš jako `doc`. Uživateli to vysvětli správně: je to stejný
-  model, jde o princip čtyř očí – pomocník nemá kontext (dvě rodiny stejného jména ve vsi).
+  0–1, rozdělí zápis na dvě čitelné poloviny), než ho zapíšeš jako `doc`. Uživateli to vysvětli správně: je to
+  nezávislé druhé čtení, nikoli záruka správnosti; pomocník nemusí mít celý kontext (dvě rodiny stejného jména ve vsi).
 - Na špatně čitelné knihy (kurent 1. poloviny 19. století, vybledlé snímky) pomocníky nepouštěj, nebo jim dej přesný
   snímek; ARON a Porta fontium zvládají dobře. Prohlížeč může mít najednou jen jeden pomocník, proto dávej přednost
   nástrojům bez prohlížeče.
@@ -199,11 +255,13 @@ Podrobně `reference/pribehy.md`. Tohle rodina na webu čte nejradši – nenech
 
 ## Fáze 4 – Web
 Podrobně `reference/web.md`. Ve zkratce:
-1. `cd web && npm install` (jednou), pak `npm run nahled` **na pozadí** (běží, dokud ho nezastavíš) →
-   http://localhost:4321 – ukaž uživateli. Pouští-li si pak web sám (`npm run nahled`), svůj náhled předtím ukonči. V cloudovém
-   prostředí (claude.ai) localhost neuvidí – pošli mu snímky stránek nebo nasaď náhled.
+1. Ve složce `web/` spusť se souhlasem uživatele `npm install` (jednou), pak `npm run nahled` **na pozadí**,
+   pokud prostředí nabízí správu běžících procesů (běží, dokud ho nezastavíš) →
+   http://localhost:4321 – ukaž uživateli. Pouští-li si pak web sám (`npm run nahled`), svůj náhled předtím ukonči. Ve
+   vzdáleném prostředí nemusí uživatel localhost vidět – použij dostupný náhled prostředí nebo snímky stránek;
+   zveřejnění náhledu vyžaduje souhlas stejně jako nasazení webu.
 2. Nastav `data/web.json`: název, úvod, kontakt a **přihlašovací otázku a odpověď** (web je jen pro rodinu).
-3. Po každé změně dat: `npm run data && npm run build`. Hlášky `POZOR: nefunkční odkaz` oprav hned. Po větším kole
+3. Po každé změně dat spusť `npm run data` a při úspěchu `npm run build`. Hlášky `POZOR: nefunkční odkaz` oprav hned. Po větším kole
    zkontroluj i texty úvodu ve `web.json` (`uvod`, `zajimavosti_na_uvodu`) – zastarávají.
 4. Před zveřejněním projdi s uživatelem `reference/soukromi.md` (co na webu bude, žijící lidé, hlášky `CITLIVÉ`
    z `kontrola.py`; schválené zapiš do `web.json` → `citlive_schvaleno`).
@@ -236,7 +294,8 @@ připomeň uživateli, že je může poslat správci skillu:
 - Nezadávej za uživatele hesla, platební údaje, neřeš CAPTCHA, nekupuj předplatné.
 - Neobcházej brzdu `tools/slusne.py` ani blokaci archivu.
 - Nedávej na web podrobnosti o žijících lidech bez jejich souhlasu.
-- Nepřepisuj data bez zálohy v gitu; po větším kroku navrhni uložení (`git add -A && git commit -m "…"`).
+- Nepřepisuj data bez zálohy v gitu; po větším kroku navrhni uložení. Před případným commitem zkontroluj
+  `git diff` a `git status`, vybírej konkrétní soubory. Commit ani push neprováděj, pokud je uživatel zakázal.
 
 ## Soubory projektu
 `data/`: `STAV.md` (vstupní bod), `osoby.py` (předci, `LINES`, `SIDE`, `ISSUES`, `HYPOTEZY`, `SAME`), `zaznamy.json`,

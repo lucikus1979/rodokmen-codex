@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Testy tools/folio.py (folio/strana → snímek).
 Spuštění z kořene repa:
-  python3 -I tests/folio/test_folio.py skills/rodokmen/tools
+  python3 -I tests/folio/test_folio.py .agents/skills/rodokmen/tools
 """
-import os, subprocess, sys
-NASTROJ = os.path.join(sys.argv[1] if len(sys.argv) > 1 else "skills/rodokmen/tools", "folio.py")
+from pathlib import Path
+import subprocess, sys
+DEFAULT_TOOLS = Path(__file__).resolve().parents[2] / ".agents" / "skills" / "rodokmen" / "tools"
+TOOLS = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else DEFAULT_TOOLS
+NASTROJ = str(TOOLS / "folio.py")
 ok = celkem = 0
 
 

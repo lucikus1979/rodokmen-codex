@@ -6,10 +6,11 @@ Z kořene repozitáře:
   (Windows: python -I -X utf8 tests/gedcom/test_ged_vazba.py)
 Založí dočasné projekty přes novy_projekt.py a malý GEDCOM. Nic nestahuje.
 """
+from pathlib import Path
 import os, shutil, subprocess, sys, tempfile
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-TOOLS = os.path.join(REPO, "skills", "rodokmen", "tools")
+REPO = Path(__file__).resolve().parents[2]
+TOOLS = str(REPO / ".agents" / "skills" / "rodokmen" / "tools")
 vysledky = []
 
 STROM = """0 HEAD
